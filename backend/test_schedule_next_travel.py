@@ -39,10 +39,15 @@ class NextTravelTests(unittest.TestCase):
    with self.assertRaisesRegex(Problem,'Address not found'):schedule.save_travel(self.state,self.action,self.user)
   with self.assertRaisesRegex(Problem,'changed'):schedule.save_travel(self.state,{**self.action,'lowerId':'missing'},self.user)
   self.assertEqual(self.state,before)
- def test_team_collision_rejects_atomically(self):
+ def test_team_overlap_is_allowed_but_approved_leave_rejects_atomically(self):
   self.state['appointments'][self.bottom['id']]['technicians']=['Scott','Bala']
   state,other=schedule.save(self.state,{**self.booking,'technician':'Bala','start':'10:15','duration':30},self.user);before=copy.deepcopy(state)
-  with self.assertRaisesRegex(Problem,'overlap'):schedule.save_travel(state,self.action,self.user)
+  result=schedule.save_travel(state,self.action,self.user)
+  self.assertEqual(result['appointments'][self.bottom['id']]['start'],'10:15')
+  self.assertEqual(result['appointments'][other['id']]['start'],'10:15')
+  state['leaveRequests']={'leave':{'id':'leave','technician':'Bala','dates':[self.date],'status':'Approved','hoursPerDay':8,'leaveType':'Annual leave'}}
+  before=copy.deepcopy(state)
+  with self.assertRaisesRegex(Problem,'approved leave'):schedule.save_travel(state,self.action,self.user)
   self.assertEqual(state,before)
  def test_undo_restores_hidden_travel_links_and_timing(self):
   self.state['appointments'][self.bottom['id']]['timing']='fixed';self.state['appointments'][self.bottom['id']].pop('bookingControlsVersion',None)
@@ -57,19 +62,19 @@ class NextTravelTests(unittest.TestCase):
   self.assertEqual(api.call('/api/schedule/travel','POST',self.action,match=False)[0],409)
   status,body,_=api.call('/api/schedule/travel','POST',self.action);self.assertEqual(status,200);self.assertTrue(body['history']['undo']['available'])
 
- def test_no_with_insufficient_gap_retains_fixed_booking_and_flags_travel(self):
+ def test_no_with_overlapping_fixed_booking_keeps_both_blocks(self):
   self.state['appointments'][self.bottom['id']].update(start='10:00',timing='fixed');self.state['appointments'][self.bottom['id']].pop('bookingControlsVersion',None);before=copy.deepcopy(self.state['appointments'][self.bottom['id']])
   result=schedule.save_travel(self.state,{**self.action,'makeFlexible':False},self.user)
   self.assertEqual(result['appointments'][self.bottom['id']],before)
   travel=next(b for b in schedule.travel_blocks(result,self.date) if b['anchorId']==self.top['id'] and b['side']=='after')
-  self.assertEqual(travel['start'],'10:00');self.assertTrue(travel['routeConflict'])
+  self.assertEqual(travel['start'],'10:00');self.assertFalse(travel['routeConflict'])
 
- def test_hidden_old_incoming_travel_does_not_reduce_the_new_journey_gap(self):
+ def test_hidden_old_incoming_travel_does_not_reduce_the_new_journey_window(self):
   identifier=schedule.travel_id(self.date,'Scott',self.bottom['id'],'before')
   self.state.setdefault('travelBlocks',{})[identifier]={'date':self.date,'duration':15,'start':'11:15','locked':False,'linked':False,'version':1}
   result=schedule.save_travel(self.state,self.action,self.user)
   travel=next(b for b in schedule.travel_blocks(result,self.date) if b['anchorId']==self.top['id'] and b['side']=='after')
-  self.assertFalse(travel['routeConflict']);self.assertEqual(travel['maxDuration'],15)
+  self.assertFalse(travel['routeConflict']);self.assertEqual(travel['autoDuration'],15)
 
  def test_travel_only_option_keeps_flexible_lower_at_original_time(self):
   original=copy.deepcopy(self.state['appointments'][self.bottom['id']])

@@ -60,7 +60,7 @@ class RoutingTests(unittest.TestCase):
   with self.assertRaises(Problem):schedule.save_travel(self.state,{**b,'action':'lock','locked':False,'version':99},self.actor)
   with self.assertRaises(Problem):schedule.save_travel(self.state,{'date':self.booking['date'],'action':'link','edgeId':'wrong','linked':False},self.actor)
 
- def test_unlocked_unlinked_travel_can_move_independently(self):
+ def test_unlocked_unlinked_travel_can_move_and_overlap_an_appointment(self):
   b=schedule.travel_blocks(self.state,self.booking['date'])[0]
   state=schedule.save_travel(self.state,{**b,'action':'lock','locked':False},self.actor)
   edge=next(e for e in schedule_links.connections(state,self.booking['date']) if e['leftId']==b['id'])
@@ -69,7 +69,14 @@ class RoutingTests(unittest.TestCase):
   state=schedule.save_travel(state,{**b,'action':'move','start':'08:00'},self.actor)
   moved=next(row for row in schedule.travel_blocks(state,self.booking['date']) if row['id']==b['id'])
   self.assertEqual(moved['start'],'08:00')
-  with self.assertRaises(Problem):schedule.save_travel(state,{**moved,'action':'move','start':'09:00'},self.actor)
+  state=schedule.save_travel(state,{**moved,'action':'move','start':'09:00'},self.actor)
+  moved=next(row for row in schedule.travel_blocks(state,self.booking['date']) if row['id']==b['id'])
+  self.assertEqual(moved['start'],'09:00')
+  state['leaveRequests']={'leave':{'id':'leave','technician':'Scott','dates':[self.booking['date']],'status':'Approved','hoursPerDay':1,'startTime':'09:00','endTime':'10:00','leaveType':'Annual leave'}}
+  before=copy.deepcopy(state)
+  latest=next(row for row in schedule.travel_blocks(state,self.booking['date']) if row['id']==b['id'])
+  with self.assertRaisesRegex(Problem,'approved leave'):schedule.save_travel(state,{**latest,'action':'move','start':'09:00'},self.actor)
+  self.assertEqual(state,before)
  def test_touching_lunch_shading_stays_in_place_when_group_moves(self):
   state,second=schedule.save(self.state,{**self.booking,'start':'10:30','client':'Second'},self.actor)
   state,_=schedule.save(state,{**self.first,'start':'10:00'},self.actor)

@@ -39,13 +39,13 @@ def travel_blocks(state,date,cache_only=False):
         start=c['edge']-duration if c['side']=='before' else c['edge']
         if not linked:start=s.minutes(saved.get('start',s.time_string(start)))
         # Keep the complete estimate visible; never silently shorten a journey.
-        conflict=duration>c['maxDuration'] if linked else False
+        automatic=not saved and c['automatic']
+        conflict=duration>(c['autoDuration'] if automatic else c['maxDuration']) if linked else False
         if not 0<=start<1440 or start+duration>1440:continue
         block={**c,'source':'travel','type':'Travel','timing':'fixed','cancelled':False,'start':s.time_string(start),'duration':duration,'version':saved.get('version',0),'locked':locked,'linked':linked,'routePlanned':bool(route.get('planned')),'routePending':bool(route.get('pending')),'routeError':route.get('error',''),'estimatedSeconds':route.get('seconds'),'routeConflict':conflict,'notes':('Calculating travel…' if route.get('pending') else 'Calculated by Google Maps; rounded up to 15 minutes.' if route.get('duration') else 'Manual travel time.' if not locked else route.get('error',''))}
         if not linked and saved.get('technician'):
             block.update(technician=saved['technician'],technicians=[saved['technician']])
-        barriers=s.leave_blocks(state,date)+s.schedule_notes.blocks(state,date)+s.lunch_blocks(state,date)
-        if not linked:barriers+=s.read_without_travel(state,date)
+        barriers=s.leave_blocks(state,date)
         if any(s.overlaps(block,b) for b in barriers):block['routeConflict']=True
         if route.get('locationMissing'):block['routeLocationMissing']=True
         rows.append(block)
@@ -97,10 +97,16 @@ def save_control(state,data,user):
         if type(duration) is not int or not 15<=duration<=1440 or duration%15:raise Problem(400,'Enter travel time in 15-minute increments.')
         start=s.minutes(current['start'])+current['duration']-duration if current['side']=='before' and update['linked'] else s.minutes(current['start'])
         if start<0 or start+duration>1440:raise Problem(400,'The travel time must fit within the selected day.')
+        trial={**current,'start':s.time_string(start),'duration':duration}
+        if any(s.overlaps(trial,b) for b in s.leave_blocks(state,date)):raise Problem(409,'Travel would overlap approved leave. Choose another time or technician.')
         update.update(duration=duration,locked=False,start=s.time_string(start))
     elif action=='recalculate':
         route=schedule_routes.estimate(current.get('origin',''),current.get('destination',''),force=True)
         if 'duration' not in route:raise Problem(400,route.get('error','Travel could not be calculated. Check the route addresses.'))
+        start=s.minutes(current['start'])+current['duration']-route['duration'] if current['side']=='before' and update['linked'] else s.minutes(current['start'])
+        trial={**current,'start':s.time_string(start),'duration':route['duration']}
+        if start<0 or start+route['duration']>1440:raise Problem(409,'The calculated travel time would leave the selected day.')
+        if any(s.overlaps(trial,b) for b in s.leave_blocks(state,date)):raise Problem(409,'Calculated travel would overlap approved leave. Choose another time or technician.')
         update.update(locked=True,duration=route['duration'])
     elif action=='lock':
         if type(data.get('locked')) is not bool:raise Problem(400,'Choose lock or unlock.')
@@ -109,8 +115,8 @@ def save_control(state,data,user):
         if update['locked'] or update['linked']:raise Problem(400,'Unlock and unlink travel before moving it independently.')
         start=s.minutes(data.get('start'))
         trial={**current,'start':s.time_string(start)}
-        barriers=s.read_without_travel(state,date)+[b for b in s.travel_blocks(state,date) if b['id']!=current['id']]
-        if start+trial['duration']>1440 or any(s.overlaps(trial,b) for b in barriers):raise Problem(409,'Travel would overlap another block or leave the selected day.')
+        barriers=s.leave_blocks(state,date)
+        if start+trial['duration']>1440 or any(s.overlaps(trial,b) for b in barriers):raise Problem(409,'Travel would overlap approved leave or leave the selected day.')
         update['start']=trial['start']
     elif action=='resize':
         if update['locked']:raise Problem(400,'Unlock travel before adjusting its time.')
@@ -119,8 +125,8 @@ def save_control(state,data,user):
         duration=current['duration']+delta
         start=s.minutes(current['start'])-(delta if current['side']=='before' and update['linked'] else 0)
         trial={**current,'start':s.time_string(start),'duration':duration}
-        barriers=[a for a in s.read_without_travel(state,date) if a['id']!=current['anchorId'] or not update['linked']]+[b for b in s.travel_blocks(state,date) if b['id']!=current['id']]
-        if duration<15 or start<0 or start+duration>1440 or any(s.overlaps(trial,b) for b in barriers):raise Problem(409,'Travel would overlap another block or leave the day. Unlink or move the neighbouring block first.')
+        barriers=s.leave_blocks(state,date)
+        if duration<15 or start<0 or start+duration>1440 or any(s.overlaps(trial,b) for b in barriers):raise Problem(409,'Travel would overlap approved leave or leave the selected day.')
         update.update(duration=duration,start=trial['start'])
     else:raise Problem(400,'Choose a travel control.')
     result['travelBlocks'][current['id']]=update
@@ -160,7 +166,7 @@ def move_connected(state,result,old,appointment,user):
     changed_rows=[a for identifier,a in result.get('appointments',{}).items() if identifier in component]
     for a in changed_rows:
         for b in s.read_without_travel(result,a['date'])+[b for b in s.travel_blocks(result,a['date']) if not b.get('linked',True)]:
-            if b['id']!=a['id'] and s.overlaps(a,b):raise Problem(409,'The linked group would overlap another booking, lunch or approved leave.')
+            if b['id']!=a['id'] and s.availability_conflict(a,b):raise Problem(409,'The linked group would overlap approved leave.')
     return result
 
 
@@ -229,7 +235,7 @@ def snap_gap(state,data,user):
         moved=updated_by_id.get(identifier)
         if not moved:raise Problem(409,'A travel block could not follow this move. Refresh the schedule.')
         for other in updated:
-            if other['id']!=identifier and s.overlaps(moved,other):raise Problem(409,'Snapping would overlap another booking, travel, lunch or approved leave. Unlink or adjust the neighbouring blocks first.')
+            if other['id']!=identifier and s.availability_conflict(moved,other):raise Problem(409,'Snapping would overlap approved leave.')
     join=next((e for e in connections(result,date,[b for b in updated if b.get('source')=='travel']) if e['technician']==name and e['leftId']==gap['upperId'] and e['rightId']==gap['lowerId']),None)
     if not join:raise Problem(409,'These blocks could not be joined without changing their travel time.')
     return save_control(result,{'date':date,'action':'link','edgeId':join['id'],'linked':True},user)
@@ -278,7 +284,7 @@ def move_selection(state,data,user):
         moved=updated_by_id.get(identifier)
         if not moved:raise Problem(409,'A selected block could not follow this move. Refresh the schedule.')
         for other in updated:
-            if other['id'] not in changed and s.overlaps(moved,other):raise Problem(409,'The selection would overlap another booking, travel, lunch or approved leave.')
+            if other['id'] not in changed and s.availability_conflict(moved,other):raise Problem(409,'The selection would overlap approved leave.')
     for edge in connections(result,date,[b for b in updated if b.get('source')=='travel']):
         if (edge['leftId'] in changed)!=(edge['rightId'] in changed):result.setdefault('scheduleLinks',{})[edge['id']]=False
     return result
@@ -334,6 +340,8 @@ def travel_next(state,data,user):
     duration=route['duration'];end=s.minutes(top['start'])+top['duration']
     if duration<=0:raise Problem(400,'These addresses need no driving time. Use Snap & link to join the blocks.')
     if end+duration>1440:raise Problem(409,'This journey would finish outside the selected day.')
+    trial={'id':s.travel_id(date,name,top['id'],'after'),'source':'travel','date':date,'technician':name,'technicians':[name],'start':s.time_string(end),'duration':duration}
+    if any(s.overlaps(trial,b) for b in s.leave_blocks(state,date)):raise Problem(409,f'This travel would overlap approved leave for {name}. Choose another time or technician.')
     result=copy_state(state);after_id=s.travel_id(date,name,top['id'],'after');before_id=s.travel_id(date,name,bottom['id'],'before')
     old=result.setdefault('travelBlocks',{}).get(after_id,{})
     result['travelBlocks'][after_id]={**old,'date':date,'start':s.time_string(end),'duration':duration,'locked':True,'linked':True,'workshopTravelExplicit':True,'version':old.get('version',0)+1,'updatedBy':user['email']}
@@ -402,5 +410,5 @@ def move_to_date(state,data,user,edited=None):
     for block in destination:
         if block['id'] not in moved_ids:continue
         for other in destination:
-            if other['id'] not in moved_ids and s.overlaps(block,other):raise Problem(409,f"Cannot move to {target}: the selection overlaps {other.get('client','another booking')} for this technician.")
+            if other['id'] not in moved_ids and s.availability_conflict(block,other):raise Problem(409,f"Cannot move to {target}: the selection overlaps approved leave for this technician.")
     return result

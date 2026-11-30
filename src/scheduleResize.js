@@ -1,5 +1,5 @@
 import {isBooked} from './scheduleBooking.js'
-import {assignedTechs,timeMinutes,timeText} from './scheduleMath.js'
+import {assignedTechs,isApprovedLeave,timeMinutes,timeText} from './scheduleMath.js'
 
 // Pure, synchronous planner. No routing requests or persistence on pointer movement.
 export function resizeSchedule(blocks,travels,original,draft,edge){
@@ -30,7 +30,10 @@ export function resizeSchedule(blocks,travels,original,draft,edge){
     if(a.id===original.id&&timeMinutes(draft.start)>=timeMinutes(original.start)&&timeMinutes(draft.start)+draft.duration<=timeMinutes(original.start)+original.duration)continue
     const oldA=originals.get(a.id),oldB=originals.get(b.id)
     const inDirection=oldB&&(direction>0?timeMinutes(oldB.start)>=timeMinutes(oldA.start):timeMinutes(oldB.start)<=timeMinutes(oldA.start))
-    if(b.id===original.id||b.source==='leave'||b.source==='travel'||isBooked(b)||!inDirection)return issue(`${b.client} cannot move. Resize less, or unbook the neighbouring appointment.`)
+    if(isApprovedLeave(b))return issue(`${b.client} is approved leave. Resize less, or move the booking away from leave.`)
+    // Appointment, note and travel collisions are valid overlaps. Push a flexible
+    // appointment only when it is safe and in the resize direction.
+    if(b.source==='note'||b.source==='travel'||isBooked(b)||!inDirection)continue
     const delta=direction>0?ae-bs:as-be
     const start=timeMinutes(b.start)+delta
     if(start<0||start+b.duration>1440)return issue('The booking or its travel would leave this day.')

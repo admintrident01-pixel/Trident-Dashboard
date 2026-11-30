@@ -50,7 +50,7 @@ def pack_gap(state,data,user):
  for identifier in moving:
   block=new_by_id[identifier]
   for other in updated:
-   if identifier!=other['id'] and s.overlaps(block,other):raise Problem(409,f"This would overlap {other.get('client','another block')}. Adjust the affected blocks first.")
+   if identifier!=other['id'] and s.availability_conflict(block,other):raise Problem(409,f"This would overlap approved leave for {other.get('client','another block')}.")
  # Closing space does not also request linking a new neighbour.
  if links.active(state):
   for edge in links.connections(result,date,[b for b in updated if b.get('source')=='travel']):

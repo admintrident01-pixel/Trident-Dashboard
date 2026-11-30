@@ -11,3 +11,7 @@ test('overlaps are merged and displayed gaps clip to the visible time range',()=
  assert.deepEqual(scheduleGaps(blocks,'Scott',{start:480,end:960}),[{upperId:'a',lowerId:'b',start:420,end:540,visibleStart:480,visibleEnd:540}])
  assert.deepEqual(scheduleGaps(blocks,'Scott',{start:600,end:960}),[])
 })
+test('pending leave remains visible without splitting the available gap',()=>{
+ const blocks=[{id:'a',technician:'Scott',start:'09:00',duration:60},{id:'pending',technician:'Scott',start:'10:00',duration:60,source:'leave',leaveStatus:'Pending'},{id:'b',technician:'Scott',start:'12:00',duration:60}]
+ assert.deepEqual(scheduleGaps(blocks,'Scott',{start:480,end:960}),[{upperId:'a',lowerId:'b',start:600,end:720,visibleStart:600,visibleEnd:720}])
+})

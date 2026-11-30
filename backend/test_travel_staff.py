@@ -32,11 +32,15 @@ class TravelStaffTests(unittest.TestCase):
         self.assertEqual((block['start'],block['duration']),('10:00',180))
         resized=schedule.save_travel(state,{**block,'action':'resize','delta':-15},self.actor)
         self.assertEqual(schedule.travel_blocks(resized,self.booking['date'])[0]['duration'],165)
-        for delta in (15,-180,0):
+        longer=schedule.save_travel(state,{**block,'action':'resize','delta':15},self.actor)
+        self.assertEqual(schedule.travel_blocks(longer,self.booking['date'])[0]['duration'],195)
+        for delta in (-180,0):
             with self.assertRaises(Problem):schedule.save_travel(state,{**block,'action':'resize','delta':delta},self.actor)
         state=schedule.save_travel(state,{'date':self.booking['date'],'technician':'Scott','anchorId':self.first['id'],'side':'before','duration':15,'action':'insert'},self.actor)
         self.assertTrue(any(b['start']=='08:45' and b['duration']==15 for b in schedule.travel_blocks(state,self.booking['date'])))
-        for duration in (0,20,600):
+        wide=schedule.save_travel(state,{'date':self.booking['date'],'technician':'Scott','anchorId':a['id'],'side':'before','duration':600,'action':'insert'},self.actor)
+        self.assertTrue(any(b['anchorId']==a['id'] and b['side']=='before' and b['duration']==600 for b in schedule.travel_blocks(wide,self.booking['date'])))
+        for duration in (0,20,1500):
             with self.assertRaises(Problem):schedule.save_travel(state,{'date':self.booking['date'],'technician':'Scott','anchorId':a['id'],'side':'before','duration':duration,'action':'insert'},self.actor)
     def test_manual_travel_after_snaps_to_previous_booking_without_duplicate(self):
         state=schedule.save_travel(self.state,{'date':self.booking['date'],'technician':'Scott','anchorId':self.first['id'],'side':'after','duration':15,'action':'insert'},self.actor)

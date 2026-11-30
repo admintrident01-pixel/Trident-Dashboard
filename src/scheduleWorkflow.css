@@ -10,6 +10,7 @@
 .schedule-notices-panel{position:absolute;top:calc(100% + 4px);left:0;width:min(380px,calc(100vw - 35px));max-height:50vh;overflow:auto;background:#fffdf5;color:#62480d;border:1px solid #d6ad43;border-radius:6px;box-shadow:0 8px 24px #17345f30;padding:10px;font-size:12px;line-height:1.45}
 .schedule-notices-panel p{margin:0 0 10px;white-space:normal}
 .schedule-notices-panel p+p{border-top:1px solid #eadfbc;padding-top:8px}
+.schedule-notices-panel .schedule-notices-guidance{margin:0 0 10px;padding-top:8px;border-top:1px solid var(--td-line);color:var(--td-muted);font-size:11px}
 .schedule-appointment .schedule-booking-tags{gap:4px;flex-wrap:wrap}
 .schedule-appointment .schedule-contact-icons{display:inline-flex;align-items:center;gap:3px;margin-left:auto;flex:none;white-space:nowrap;line-height:15px}
 .schedule-contact-mark{display:inline-flex;width:15px;height:15px;align-items:center;justify-content:center;flex:none}

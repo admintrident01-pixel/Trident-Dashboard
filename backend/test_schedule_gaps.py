@@ -42,11 +42,21 @@ class GapSnapTests(unittest.TestCase):
   state,body=self.setup_gap()
   blocks=[{'id':'long','technician':'Scott','start':'08:00','duration':180},{'id':'short','technician':'Scott','start':'09:00','duration':15},{'id':'next','technician':'Scott','start':'12:00','duration':15}]
   self.assertEqual(schedule_links.free_gaps(state,self.date,'Scott',blocks),[{'upperId':'long','lowerId':'next','start':660,'end':720}])
- def test_shared_booking_collision_on_another_technician_is_rejected(self):
+ def test_shared_booking_may_overlap_but_approved_leave_blocks(self):
   state,body=self.setup_gap()
   second=state['appointments'][self.second['id']];state['appointments'][second['id']]={**second,'technicians':['Scott','Bala']}
   state,_=schedule.save(state,{**self.booking,'technician':'Bala','start':'10:30','duration':30,'client':'Other job'},self.user)
-  with self.assertRaisesRegex(Problem,'overlap'):schedule.save_travel(state,body,self.user)
+  result=schedule.save_travel(state,body,self.user)
+  self.assertEqual(result['appointments'][self.second['id']]['start'],'10:30')
+  state['leaveRequests']={'leave':{'id':'leave','technician':'Bala','dates':[self.date],'status':'Approved','hoursPerDay':8,'leaveType':'Annual leave'}}
+  before=copy.deepcopy(state)
+  with self.assertRaisesRegex(Problem,'approved leave'):schedule.save_travel(state,body,self.user)
+  self.assertEqual(state,before)
+ def test_pending_leave_does_not_split_the_gap(self):
+  state,body=self.setup_gap();expected=schedule_links.free_gaps(state,self.date,'Scott')
+  state['leaveRequests']={'leave':{'id':'leave','technician':'Scott','dates':[self.date],'status':'Pending','hoursPerDay':1,'startTime':'10:00','endTime':'11:00','leaveType':'Annual leave'}}
+  self.assertEqual(schedule_links.free_gaps(state,self.date,'Scott'),expected)
+  self.assertFalse(any(b.get('source')=='leave' for b in schedule_links.day_blocks(state,self.date)))
  def test_endpoint_enforces_admin_and_revision_before_snap(self):
   state,body=self.setup_gap();api=test_accounts.AccountsAPI();api.setUp()
   api.store.state.update(state)

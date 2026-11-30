@@ -173,6 +173,17 @@ def overlaps(first,second):
 
 
 
+def approved_leave(block):
+    return block.get('source')=='leave' and block.get('leaveStatus','Approved')=='Approved'
+
+
+
+def availability_conflict(first,second):
+    """Only approved leave makes otherwise valid schedule blocks conflict."""
+    return (approved_leave(first) or approved_leave(second)) and overlaps(first,second)
+
+
+
 def day(value):
 
     if not isinstance(value,str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',value):
@@ -228,9 +239,11 @@ def read(state,date,fast=False):
 
     blocks=leave_blocks(state,date,include_pending=True)
 
+    approved=[block for block in blocks if approved_leave(block)]
+
     for appointment in appointments:
 
-        if not appointment.get('cancelled') and any(overlaps(appointment,block) for block in blocks): appointment['leaveConflict']=True
+        if not appointment.get('cancelled') and any(overlaps(appointment,block) for block in approved): appointment['leaveConflict']=True
 
     staff=timesheets.settings(state)['technicians']
 
@@ -345,9 +358,7 @@ def save(state,data,user):
 
     if not appointment['cancelled']:
 
-        if any(overlaps(appointment,block) for block in schedule_notes.blocks(state,appointment['date'])):raise Problem(409,'This time is reserved by recurring notes. Change the notes series in Schedule settings or choose another time.')
-
-        if any(overlaps(appointment,block) for block in leave_blocks(state,appointment['date'])):
+        if any(availability_conflict(appointment,block) for block in leave_blocks(state,appointment['date'])):
 
             raise Problem(409,'This technician has approved leave during that time. Choose another time or technician.')
 
@@ -418,7 +429,7 @@ def travel_id(date,name,anchor,side):
 def travel_candidates(state,date):
     day_appointments=[a for a in state.get('appointments',{}).values() if a['date']==date and not a.get('cancelled') and not is_lunch(a)]
     bookings=[a for a in day_appointments if str(a.get('type','')).casefold()!='notes']
-    barriers=leave_blocks(state,date)+schedule_notes.blocks(state,date)+[a for a in day_appointments if str(a.get('type','')).casefold()=='notes']
+    barriers=leave_blocks(state,date)
     result=[]
     config={**schedule_routes.configuration(),'depot':settings(state)['workshopAddress']}
     names={name for a in bookings for name in assigned(a)}
@@ -427,20 +438,20 @@ def travel_candidates(state,date):
         blocked=[b for b in barriers if name in assigned(b)]
         for index,a in enumerate(rows):
             start=minutes(a['start']);end=start+a['duration']
-            left=minutes(rows[index-1]['start'])+rows[index-1]['duration'] if index else 0
-            right=minutes(rows[index+1]['start']) if index+1<len(rows) else 1440
+            left=0
+            right=1440
+            auto_left=minutes(rows[index-1]['start'])+rows[index-1]['duration'] if index else 0
+            auto_right=minutes(rows[index+1]['start']) if index+1<len(rows) else 1440
             for b in blocked:
                 bs=minutes(b['start']);be=bs+b['duration']
                 if bs<start and be>left:left=max(left,min(start,be))
                 if be>end and bs<right:right=min(right,max(end,bs))
+                if bs<start and be>auto_left:auto_left=max(auto_left,min(start,be))
+                if be>end and bs<auto_right:auto_right=min(auto_right,max(end,bs))
             previous_after=state.get('travelBlocks',{}).get(travel_id(date,name,rows[index-1]['id'],'after')) if index else None
-            next_before=state.get('travelBlocks',{}).get(travel_id(date,name,rows[index+1]['id'],'before')) if index+1<len(rows) else None
             if index and state.get('scheduleHiddenTravel',{}).get(travel_id(date,name,rows[index-1]['id'],'after')):previous_after=None
-            if index+1<len(rows) and state.get('scheduleHiddenTravel',{}).get(travel_id(date,name,rows[index+1]['id'],'before')):next_before=None
-            if previous_after:left=max(left,minutes(rows[index-1]['start'])+rows[index-1]['duration']+previous_after['duration'])
-            if next_before:right=min(right,minutes(rows[index+1]['start'])-next_before['duration'])
-            result.append({'id':travel_id(date,name,a['id'],'before'),'date':date,'technician':name,'technicians':[name],'anchorId':a['id'],'side':'before','edge':start,'maxDuration':max(0,start-left),'automatic':(bool(config['key']) or index>0) and (not previous_after or previous_after.get('workshop')),'origin':rows[index-1]['address'] if index and not (previous_after or {}).get('workshop') else config['depot'],'destination':a['address'],'client':'Travel to '+a['client'],'address':a['address']})
-            result.append({'id':travel_id(date,name,a['id'],'after'),'date':date,'technician':name,'technicians':[name],'anchorId':a['id'],'side':'after','edge':end,'maxDuration':max(0,right-end),'automatic':bool(config['key']) and index==len(rows)-1,'origin':a['address'],'destination':rows[index+1]['address'] if index+1<len(rows) else config['depot'],'client':'Travel from '+a['client'],'address':a['address']})
+            result.append({'id':travel_id(date,name,a['id'],'before'),'date':date,'technician':name,'technicians':[name],'anchorId':a['id'],'side':'before','edge':start,'maxDuration':max(0,start-left),'autoDuration':max(0,start-auto_left),'automatic':(bool(config['key']) or index>0) and (not previous_after or previous_after.get('workshop')),'origin':rows[index-1]['address'] if index and not (previous_after or {}).get('workshop') else config['depot'],'destination':a['address'],'client':'Travel to '+a['client'],'address':a['address']})
+            result.append({'id':travel_id(date,name,a['id'],'after'),'date':date,'technician':name,'technicians':[name],'anchorId':a['id'],'side':'after','edge':end,'maxDuration':max(0,right-end),'autoDuration':max(0,auto_right-end),'automatic':bool(config['key']) and index==len(rows)-1,'origin':a['address'],'destination':rows[index+1]['address'] if index+1<len(rows) else config['depot'],'client':'Travel from '+a['client'],'address':a['address']})
             for candidate in result[-2:]:
                 neighbour=index-1 if candidate['side']=='before' else index+1
                 adjacent=[a]+([rows[neighbour]] if 0<=neighbour<len(rows) else [])
@@ -463,7 +474,9 @@ def travel_blocks(state,date,cache_only=False):
         if state.get('scheduleHiddenTravel',{}).get(candidate['id']):continue
         saved=state.get('travelBlocks',{}).get(candidate['id'])
         if not saved and not candidate['automatic']: continue
-        duration=min(saved['duration'] if saved else candidate['maxDuration'],candidate['maxDuration'])
+        # Manual travel may span appointments; an automatic gap placeholder only
+        # fills the space between neighbouring bookings.
+        duration=min(saved['duration'] if saved else candidate['autoDuration'],candidate['maxDuration'])
         if duration<15:continue
         start=candidate['edge']-duration if candidate['side']=='before' else candidate['edge']
         rows.append({**candidate,'source':'travel','type':'Travel','timing':'fixed','notes':'Snaps to the linked appointment.','cancelled':False,'start':f'{start//60:02d}:{start%60:02d}','duration':duration,'version':saved.get('version',0) if saved else 0})
@@ -500,7 +513,7 @@ def save_travel(state,data,user):
         duration=current['duration']+delta
     else:raise Problem(400,'Choose insert or resize travel.')
     if not candidate:raise Problem(409,'The linked appointment changed. Refresh the schedule.')
-    if type(duration) is not int or duration<15 or duration%15 or duration>candidate['maxDuration']:raise Problem(400,'Travel must fit between appointments, lunch and approved leave in 15-minute increments.')
+    if type(duration) is not int or duration<15 or duration%15 or duration>candidate['maxDuration']:raise Problem(400,'Travel must fit within the selected day and around approved leave in 15-minute increments.')
     result={**state,'travelBlocks':copy.deepcopy(state.get('travelBlocks',{}))};old=result['travelBlocks'].get(candidate['id'],{})
     result.setdefault('travelBlocks',{})[candidate['id']]={'duration':duration,'version':old.get('version',0)+1,'updatedBy':user['email'],'workshopTravelExplicit':True,**({'locked':False,'linked':True,'date':date} if schedule_routes.configuration()['key'] else {})}
     return result
@@ -544,7 +557,8 @@ def resize_booking(state,data,user,old):
                 if a['id']==old['id'] and start>=old_start and start+duration<=old_end:continue
                 old_b=originals.get(b['id']);old_a=originals[a['id']]
                 in_direction=old_b and (minutes(old_b['start'])>=minutes(old_a['start']) if direction>0 else minutes(old_b['start'])<=minutes(old_a['start']))
-                if b['id']==old['id'] or b.get('source') in ('leave','travel') or schedule_booking.booked(b) or not in_direction:raise Problem(409,f"{b['client']} cannot move. Resize less, or unbook the neighbouring appointment.")
+                if approved_leave(b):raise Problem(409,f"{b['client']} is approved leave. Resize less, or move the booking away from leave.")
+                if b.get('source') in ('note','travel') or schedule_booking.booked(b) or not in_direction:continue
                 delta=a_end-b_start if direction>0 else a_start-b_end
                 new_start=minutes(b['start'])+delta
                 if new_start<0 or new_start+b['duration']>1440:raise Problem(409,'The booking or its travel would leave this day.')

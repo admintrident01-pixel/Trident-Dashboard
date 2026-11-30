@@ -32,12 +32,17 @@ class RecurringNotes(unittest.TestCase):
   self.assertEqual(len(restored['scheduleNoteSeries'][rule['id']]['history']),3)
   for key in ('quotes','stock','officeFiles'):self.assertEqual(restored[key],self.state[key])
   with self.assertRaises(Problem):schedule_notes.save(restored,{'action':'delete','id':rule['id'],'version':1},self.user)
- def test_series_phases_and_existing_booking_conflicts(self):
+ def test_series_can_overlap_bookings_and_approved_leave_still_blocks(self):
   self.state=self.create()
-  with self.assertRaises(Problem):self.create(intervalWeeks=3)
-  self.create(fromDate='2026-11-02') # alternating weeks do not conflict
+  self.state=self.create(intervalWeeks=3)
+  self.state=self.create(fromDate='2026-11-02') # alternating weeks share no dates
   self.state['appointments']={'a':{'id':'a','date':'2026-11-02','start':'15:30','duration':30,'technician':'Sample technician','client':'Existing client'}}
-  with self.assertRaises(Problem):self.create(fromDate='2026-11-02')
+  self.state=self.create(fromDate='2026-11-02')
+  self.state['leaveRequests']={'leave':{'id':'leave','technician':'Sample technician','dates':['2026-10-26'],'status':'Approved','hoursPerDay':8,'startTime':'08:00','endTime':'16:00','leaveType':'Annual leave'}}
+  with self.assertRaisesRegex(Problem,'approved leave'):self.create(fromDate='2026-10-26')
+  self.state['leaveRequests']['leave']['status']='Pending'
+  self.state=self.create(fromDate='2026-10-26',title='Pending leave overlap')
+  self.assertEqual(len(self.state['scheduleNoteSeries']),5)
  def test_delete_one_occurrence_for_one_technician(self):
   self.state['staffSettings']['technicians']=[{'name':'Sample technician','rego':''},{'name':'Second technician','rego':''}]
   state=self.create(technicians=['Sample technician','Second technician']);rule=next(iter(state['scheduleNoteSeries'].values()))
@@ -54,14 +59,19 @@ class RecurringNotes(unittest.TestCase):
   self.assertEqual(len(schedule_notes.blocks(restored,'2026-10-26')),2)
   self.assertEqual(restored['scheduleNoteSeries'][rule['id']]['excluded'],[])
   self.assertEqual(len(restored['scheduleNoteSeries'][rule['id']]['history']),3)
- def test_reserved_time_blocks_booking_resize_and_selection_delete(self):
+ def test_note_overlap_is_allowed_but_note_and_approved_leave_stay_protected(self):
   state=self.create();base={'date':'2026-10-26','technician':'Sample technician','start':'15:30','duration':30,'client':'Visit','address':'1 Sample Road','type':'Other','timing':'flexible'}
-  with self.assertRaises(Problem):schedule.save(state,base,self.user)
-  state,booking=schedule.save(state,{**base,'start':'15:00'},self.user)
-  with patch.object(schedule,'travel_blocks',return_value=[]):
-   with self.assertRaises(Problem):schedule.save(state,{**booking,'action':'resize','edge':'end','duration':60},self.user)
-   note=schedule_notes.blocks(state,base['date'])[0]
-   with self.assertRaises(Problem):schedule.save_travel(state,{'date':base['date'],'action':'delete_selection','ids':[note['id']]},self.user)
+  state,booking=schedule.save(state,base,self.user)
+  self.assertTrue(schedule.overlaps(booking,schedule_notes.blocks(state,base['date'])[0]))
+  with patch.object(schedule,'travel_blocks',return_value=[]):state,resized=schedule.save(state,{**booking,'action':'resize','edge':'end','duration':60},self.user)
+  self.assertEqual(resized['duration'],60)
+  note=schedule_notes.blocks(state,base['date'])[0]
+  with self.assertRaises(Problem):schedule.save_travel(state,{'date':base['date'],'action':'delete_selection','ids':[note['id']]},self.user)
+  state['leaveRequests']={'leave':{'id':'leave','technician':'Sample technician','dates':[base['date']],'status':'Approved','hoursPerDay':8,'startTime':'08:00','endTime':'16:00','leaveType':'Annual leave'}}
+  with self.assertRaisesRegex(Problem,'approved leave'):schedule.save(state,{**base,'client':'Leave conflict'},self.user)
+  state['leaveRequests']['leave']['status']='Pending'
+  state,pending=schedule.save(state,{**base,'client':'Pending leave overlap'},self.user)
+  self.assertTrue(schedule.overlaps(pending,schedule_notes.blocks(state,base['date'])[0]))
  def test_admin_api_permissions_and_revision(self):
   api=test_accounts.AccountsAPI();api.setUp();data={**self.data,'technicians':['Scott Yearbury']}
   self.assertEqual(api.call('/api/schedule-notes',token='tech')[0],403)

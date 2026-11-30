@@ -50,13 +50,17 @@ class GapPackTests(unittest.TestCase):
    target='leave_blocks' if source=='leave' else 'schedule_notes.blocks'
    with patch('schedule.'+target,return_value=[block]):
     with self.assertRaisesRegex(Problem,'cannot move'):schedule.save_travel(state,body,self.user)
- def test_team_appointment_is_checked_against_another_technicians_booking(self):
-  state,body=self.setup_gap();state['appointments'][self.upper['id']]['technicians']=['Scott','Bala']
-  state,_=schedule.save(state,{**self.booking,'technician':'Bala','start':'10:00','duration':30,'client':'Bala fixed','timing':'fixed'},self.user)
-  state['scheduleLinks']={schedule_links.edge_id('Bala',self.upper['id'],next(a['id'] for a in state['appointments'].values() if a['client']=='Bala fixed')):False}
-  before=copy.deepcopy(state)
-  with self.assertRaisesRegex(Problem,'overlap'):schedule.save_travel(state,body,self.user)
-  self.assertEqual(state,before)
+ def test_team_appointment_may_overlap_but_approved_leave_blocks(self):
+  with patch.object(schedule,'travel_blocks',return_value=[]):
+   state,body=self.setup_gap();state['appointments'][self.upper['id']]['technicians']=['Scott','Bala']
+   state,_=schedule.save(state,{**self.booking,'technician':'Bala','start':'10:00','duration':30,'client':'Bala fixed','timing':'fixed'},self.user)
+   state['scheduleLinks']={schedule_links.edge_id('Bala',self.upper['id'],next(a['id'] for a in state['appointments'].values() if a['client']=='Bala fixed')):False}
+   result=schedule.save_travel(state,body,self.user)
+   self.assertEqual(result['appointments'][self.upper['id']]['start'],'10:00')
+   state['leaveRequests']={'leave':{'id':'leave','technician':'Bala','dates':[self.date],'status':'Approved','hoursPerDay':8,'startTime':'10:15','endTime':'10:45','leaveType':'Annual leave'}}
+   before=copy.deepcopy(state)
+   with self.assertRaisesRegex(Problem,'approved leave'):schedule.save_travel(state,body,self.user)
+   self.assertEqual(state,before)
  def test_linked_team_neighbour_follows_and_is_not_silently_excluded(self):
   with patch.object(schedule,'travel_blocks',return_value=[]):
    state,body=self.setup_gap();state['appointments'][self.upper['id']]['technicians']=['Scott','Bala']

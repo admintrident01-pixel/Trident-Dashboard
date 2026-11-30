@@ -22,11 +22,20 @@ class RecycleTests(unittest.TestCase):
         with self.assertRaises(Problem):recycle.action(state,{'ids':[entry['id']],'action':'purge'},self.actor)
         purged,_=recycle.action(state,{'ids':[entry['id']],'action':'purge','confirmed':True},self.actor)
         self.assertNotIn(record['id'],purged['appointments']);self.assertEqual(recycle.read(purged)['items'],[])
-    def test_restore_rejects_new_booking_conflict_without_partial_changes(self):
-        state,_=self.cancel();state,new=schedule.save(state,self.booking,self.actor)
+    def test_restore_may_overlap_another_booking_but_not_approved_leave(self):
+        state,record=self.cancel();state,new=schedule.save(state,self.booking,self.actor)
         original=copy.deepcopy(state)
-        with self.assertRaises(Problem):recycle.action(state,{'ids':[recycle.read(state)['items'][0]['id']],'action':'restore'},self.actor)
+        restored,_=recycle.action(state,{'ids':[recycle.read(state)['items'][0]['id']],'action':'restore'},self.actor)
+        self.assertFalse(restored['appointments'][record['id']]['cancelled'])
+        self.assertTrue(schedule.overlaps(restored['appointments'][record['id']],new))
         self.assertEqual(state,original)
+        cancelled,_=schedule.save(restored,{**new,'start':'13:00','action':'cancel'},self.actor)
+        archived=recycle.capture(restored,cancelled,self.actor['email'])
+        archived['leaveRequests']={'leave':{'id':'leave','technician':'Scott','dates':[self.booking['date']],'status':'Approved','hoursPerDay':8,'leaveType':'Annual leave'}}
+        blocked=copy.deepcopy(archived)
+        entry=next(item for item in recycle.read(archived)['items'] if item['key']==new['id'])
+        with self.assertRaisesRegex(Problem,'approved leave'):recycle.action(archived,{'ids':[entry['id']],'action':'restore'},self.actor)
+        self.assertEqual(archived,blocked)
     def test_staff_vehicle_and_settings_removal_restore(self):
         state=copy.deepcopy(self.state);state['vehicles']=[{'id':'v1','registration':'TEST1','driver':'Scott','makeModel':'','active':True,'baseline':{}}]
         result=timesheets.save_settings(state,{'technicians':[]});result=vehicles.save_fleet(result,{'vehicles':[]})

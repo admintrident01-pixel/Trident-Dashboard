@@ -83,8 +83,8 @@ def swap_headers(state, data, user):
         if new.get('routeError') and new.get('routeError') != old.get('routeError'):
             raise Problem(409, 'A reassigned travel route could not be calculated. Review the route first.')
         for other in after:
-            if new['id'] != other['id'] and s.overlaps(new, other):
-                raise Problem(409, f"Cannot reassign {new['client']}: overlaps {other['client']} for {', '.join(s.assigned(new))}. No times or owners were changed.")
+            if new['id'] != other['id'] and s.availability_conflict(new, other):
+                raise Problem(409, f"Cannot reassign {new['client']}: overlaps approved leave for {', '.join(s.assigned(new))}. No times or owners were changed.")
     return result
 
 
@@ -115,9 +115,9 @@ def workshop_travel(state, data, user):
         raise Problem(409, 'Workshop travel would leave the selected day.')
     identifier = s.travel_id(date, name, anchor['id'], side)
     trial = {'id': identifier, 'technician': name, 'start': s.time_string(start), 'duration': duration}
-    barriers = s.read_without_travel(state, date) + [b for b in s.travel_blocks(state, date) if b['id'] != identifier]
+    barriers = s.leave_blocks(state, date)
     if any(s.overlaps(trial, other) for other in barriers):
-        raise Problem(409, 'Workshop travel overlaps a booking, travel, recurring note or approved leave. No blocks were moved.')
+        raise Problem(409, 'Workshop travel overlaps approved leave. No blocks were moved.')
     result = copy.deepcopy(state)
     old = result.setdefault('travelBlocks', {}).get(identifier, {})
     result['travelBlocks'][identifier] = {**old, 'date': date, 'duration': duration,
@@ -128,15 +128,15 @@ def workshop_travel(state, data, user):
     after = s.travel_blocks(result, date)
     if not any(block['id'] == identifier for block in after):
         raise Problem(409, 'The workshop journey could not fit inside this day. No changes were saved.')
-    barriers = s.read_without_travel(result, date)
+    barriers = s.leave_blocks(result, date)
     for block in after:
         previous = before.get(block['id'], {})
         fields = ('start', 'duration', 'origin', 'destination')
         if block['id'] == identifier or any(block.get(field) != previous.get(field) for field in fields):
             if block.get('routeError'):
                 raise Problem(400, block['routeError'])
-            if any(s.overlaps(block, other) for other in barriers + after if other['id'] != block['id']):
-                raise Problem(409, 'Workshop and onward travel would overlap another block. No bookings were moved or changed.')
+            if any(s.overlaps(block, other) for other in barriers if other['id'] != block['id']):
+                raise Problem(409, 'Workshop and onward travel would overlap approved leave. No bookings were moved or changed.')
     return result
 
 

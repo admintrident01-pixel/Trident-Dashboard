@@ -24,9 +24,17 @@ test('fixed confirmed leave recurring notes and locked detached travel prevent p
   assert.ok(plan.error);assert.equal(plan.drafts.length,0)
  }
 })
-test('shared booking collisions, cross-gap links and day bounds reject complete action',()=>{
+test('shared booking overlaps are valid while approved leave, cross-gap links and day bounds reject',()=>{
  const team=rows.map(x=>x.id==='upper'?{...x,technicians:['Scott','Bala']}:x)
- assert.match(gapPackPlan([...team,b('other','10:00',{technician:'Bala'})],[],'Scott',gap,'above').error,/overlap/)
+ const overlap=gapPackPlan([...team,b('other','10:00',{technician:'Bala'})],[],'Scott',gap,'above')
+ assert.equal(overlap.error,'');assert.ok(overlap.ids.includes('upper'))
+ const leave=gapPackPlan([...team,b('leave','10:00',{technician:'Bala',source:'leave',timing:'fixed'})],[],'Scott',gap,'above')
+ assert.match(leave.error,/approved leave/)
  assert.match(gapPackPlan(rows,[{leftId:'upper',rightId:'lower',linked:true}],'Scott',gap,'above').error,/crosses/)
  assert.match(gapPackPlan([...team,b('long','10:00',{technician:'Bala',duration:840})],[{leftId:'upper',rightId:'long',linked:true}],'Scott',gap,'above').error,/selected day/)
+})
+test('pending leave stays visible without blocking or moving',()=>{
+ const pending=b('pending','08:00',{source:'leave',leaveStatus:'Pending',timing:'fixed'})
+ const plan=gapPackPlan([pending,...rows],[],'Scott',gap,'above')
+ assert.equal(plan.error,'');assert.deepEqual(plan.drafts.map(x=>[x.id,x.start]),[['early','08:00'],['upper','10:00']]);assert.ok(!plan.ids.includes('pending'))
 })

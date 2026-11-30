@@ -1,5 +1,5 @@
 """Weekly notes series: computed occurrences, recoverable deletion and audit history."""
-import copy,datetime as dt,math,uuid
+import copy,datetime as dt,uuid
 from core import Problem
 
 def staff(state):
@@ -33,29 +33,15 @@ def blocks(state,date):
 def read(state):
     return {'technicians':staff(state),'series':sorted(copy.deepcopy(list(state.get('scheduleNoteSeries',{}).values())),key=lambda r:r['createdAt'],reverse=True)}
 
-def collides(a,b):
-    import schedule as s
-    if not set(a['technicians'])&set(b['technicians']) or a['weekday']!=b['weekday']:return False
-    if s.minutes(a['start'])>=s.minutes(b['start'])+b['duration'] or s.minutes(b['start'])>=s.minutes(a['start'])+a['duration']:return False
-    # At most 52 candidates find a common phase, without expanding an infinite series.
-    start=max(first(a),first(b));anchor=first(a);period=7*a['intervalWeeks']
-    candidate=anchor+dt.timedelta(days=((start-anchor).days+period-1)//period*period)
-    limit=min([dt.date.fromisoformat(r['toDate']) for r in (a,b) if r.get('toDate')]+[dt.date.max])
-    for _ in range(b['intervalWeeks']//math.gcd(a['intervalWeeks'],b['intervalWeeks'])):
-        if candidate>limit:return False
-        if (candidate-first(b)).days%(7*b['intervalWeeks'])==0:return True
-        if (dt.date.max-candidate).days<period:return False
-        candidate+=dt.timedelta(days=period)
-    return False
-
 def validate_conflicts(state,rule):
     import schedule as s
-    for other in state.get('scheduleNoteSeries',{}).values():
-        if other['id']!=rule['id'] and not other.get('deleted') and collides(rule,other):
-            raise Problem(409,'This repeats over another notes series for the selected staff. Choose a different day or time.')
-    for booking in state.get('appointments',{}).values():
-        if not booking.get('cancelled') and occurs(rule,booking['date']) and s.overlaps(booking,{**rule,'technician':rule['technicians'][0]}):
-            raise Problem(409,f"This repeats over {booking['client']} on {booking['date']}. Choose a different time.")
+    dates=sorted({date for request in state.get('leaveRequests',{}).values() if request.get('status')=='Approved' for date in request.get('dates',[])})
+    for date in dates:
+        if not occurs(rule,date):continue
+        for block in s.leave_blocks(state,date):
+            for name in set(rule['technicians']) & set(s.assigned(block)):
+                if s.overlaps({**rule,'technician':name,'technicians':[name]},block):
+                    raise Problem(409,f'Recurring notes would overlap approved leave for {name} on {date}. Choose another time or date range.')
 
 def save(state,data,user):
     import schedule as s

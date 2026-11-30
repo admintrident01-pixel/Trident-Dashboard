@@ -28,10 +28,15 @@ class MoveDateTests(unittest.TestCase):
   state,a=schedule.save(self.state,{**self.a,'bookingStatus':'confirmed'},self.user)
   with self.assertRaisesRegex(Problem,'Unbook'):schedule.save(state,{**a,'date':self.target,'bookingStatus':'action-needed'},self.user)
   state,a=schedule.save(state,{**a,'bookingStatus':'action-needed'},self.user);result,updated=schedule.save(state,{**a,'date':self.target},self.user);self.assertEqual(updated['date'],self.target)
- def test_destination_collision_is_atomic(self):
+ def test_destination_overlap_is_allowed_but_approved_leave_is_atomic(self):
   state,_=schedule.save(self.state,{**self.booking,'date':self.target,'client':'Occupied'},self.user);before=copy.deepcopy(state)
-  with self.assertRaisesRegex(Problem,'overlaps'):self.move(state,[self.a['id'],self.b['id']])
-  self.assertEqual(state,before)
+  result=self.move(state,[self.a['id'],self.b['id']])
+  self.assertEqual(len(schedule.read(result,self.target)['appointments']),3)
+  self.assertEqual(schedule.read(result,self.date)['appointments'],[])
+  state['leaveRequests']={'leave':{'id':'leave','technician':'Scott','dates':[self.target],'status':'Approved','hoursPerDay':8,'leaveType':'Annual leave'}}
+  blocked=copy.deepcopy(state)
+  with self.assertRaisesRegex(Problem,'approved leave'):self.move(state,[self.a['id'],self.b['id']])
+  self.assertEqual(state,blocked)
  def test_date_move_leaves_lunch_shading_and_requires_appointment_for_travel(self):
   result=self.move(self.state,[self.a['id']])
   self.assertEqual(schedule.read(result,self.date)['lunchShading'],schedule.read(result,self.target)['lunchShading'])

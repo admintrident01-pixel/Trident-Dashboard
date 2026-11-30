@@ -190,7 +190,7 @@
     "error": false
   },
   {
-    "name": "fixed barrier below",
+    "name": "booked neighbour below may overlap",
     "blocks": [
       {
         "id": "A",
@@ -233,12 +233,14 @@
     "start": "09:00",
     "duration": 90,
     "edge": "end",
-    "expected": {},
+    "expected": {
+      "A": "09:00"
+    },
     "travel": [],
-    "error": true
+    "error": false
   },
   {
-    "name": "fixed barrier above",
+    "name": "booked neighbour above may overlap",
     "blocks": [
       {
         "id": "A",
@@ -281,9 +283,57 @@
     "start": "09:30",
     "duration": 90,
     "edge": "start",
-    "expected": {},
+    "expected": {
+      "B": "09:30"
+    },
     "travel": [],
-    "error": true
+    "error": false
+  },
+  {
+    "name": "pending leave does not block resize",
+    "blocks": [
+      {
+        "id": "A",
+        "date": "2026-10-21",
+        "version": 1,
+        "technician": "Alex",
+        "technicians": ["Alex"],
+        "start": "09:00",
+        "duration": 60,
+        "timing": "flexible",
+        "client": "A",
+        "type": "Equipment repair",
+        "address": "Sample address",
+        "notes": "",
+        "cancelled": false,
+        "createdAt": "sample"
+      },
+      {
+        "id": "Leave",
+        "date": "2026-10-21",
+        "version": 1,
+        "technician": "Alex",
+        "technicians": ["Alex"],
+        "start": "10:00",
+        "duration": 60,
+        "timing": "fixed",
+        "client": "Pending leave",
+        "type": "Annual leave",
+        "address": "8 hours",
+        "notes": "",
+        "cancelled": false,
+        "createdAt": "sample",
+        "source": "leave",
+        "leaveStatus": "Pending"
+      }
+    ],
+    "root": "A",
+    "start": "09:00",
+    "duration": 90,
+    "edge": "end",
+    "expected": {"A": "09:00"},
+    "travel": [],
+    "error": false
   },
   {
     "name": "approved leave barrier",
@@ -550,7 +600,7 @@
     "error": false
   },
   {
-    "name": "detached travel barrier",
+    "name": "detached travel may overlap",
     "blocks": [
       {
         "id": "A",
@@ -575,7 +625,9 @@
     "start": "09:00",
     "duration": 90,
     "edge": "end",
-    "expected": {},
+    "expected": {
+      "A": "09:00"
+    },
     "travel": [
       {
         "id": "Manual",
@@ -589,7 +641,7 @@
         "client": "Manual travel"
       }
     ],
-    "error": true
+    "error": false
   },
   {
     "name": "day boundary blocks cascade",
@@ -640,7 +692,7 @@
     "error": true
   },
   {
-    "name": "booked neighbour prevents a cascade",
+    "name": "booked neighbour may overlap",
     "blocks": [
       {
         "id": "A",
@@ -684,7 +736,10 @@
     "start": "09:00",
     "duration": 90,
     "edge": "end",
+    "expected": {
+      "A": "09:00"
+    },
     "travel": [],
-    "error": true
+    "error": false
   }
 ]

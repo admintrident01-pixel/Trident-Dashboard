@@ -22,8 +22,11 @@ class SelectionTests(unittest.TestCase):
   self.state['appointments'][self.b['id']]['timing']='fixed';self.state['appointments'][self.b['id']].pop('bookingControlsVersion',None);before=copy.deepcopy(self.state)
   with self.assertRaisesRegex(Problem,'booked'):self.move(self.state,[self.a['id'],self.b['id']],15)
   self.assertEqual(self.state,before)
- def test_collision_and_day_boundary(self):
-  with self.assertRaisesRegex(Problem,'overlap'):self.move(self.state,[self.a['id']],90)
+ def test_overlap_is_allowed_and_day_boundary_still_rejects(self):
+  result=self.move(self.state,[self.a['id']],90)
+  self.assertEqual(result['appointments'][self.a['id']]['start'],'10:30')
+  self.assertEqual(result['appointments'][self.b['id']]['start'],'10:30')
+  self.assertTrue(schedule.overlaps(result['appointments'][self.a['id']],result['appointments'][self.b['id']]))
   with self.assertRaisesRegex(Problem,'day'):self.move(self.state,[self.a['id']],-600)
  def test_invalid_or_stale_selection(self):
   for ids,delta in [([],15),(['missing'],15),([self.a['id']],1),([self.a['id']],True)]:
@@ -40,14 +43,17 @@ class SelectionTests(unittest.TestCase):
   with self.assertRaisesRegex(Problem,'changed'):self.move(self.state,['lunch:old-client'],30)
   self.assertEqual(self.state,before)
 
- def test_across_technicians_and_team_collision(self):
+ def test_across_technicians_team_overlap_and_approved_leave(self):
   self.state['appointments'][self.b['id']].update(technician='Bala',technicians=['Bala'])
   result=self.move(self.state,[self.a['id'],self.b['id']],15)
   self.assertEqual(result['appointments'][self.a['id']]['start'],'09:15')
   self.assertEqual(result['appointments'][self.b['id']]['start'],'10:45')
   self.assertEqual(result['appointments'][self.b['id']]['technicians'],['Bala'])
   self.state['appointments'][self.a['id']]['technicians']=['Scott','Bala']
-  with self.assertRaisesRegex(Problem,'overlap'):self.move(self.state,[self.a['id']],90)
+  result=self.move(self.state,[self.a['id']],90)
+  self.assertEqual(result['appointments'][self.a['id']]['start'],'10:30')
+  self.state['leaveRequests']={'leave':{'id':'leave','technician':'Bala','dates':[self.date],'status':'Approved','hoursPerDay':8,'leaveType':'Annual leave'}}
+  with self.assertRaisesRegex(Problem,'approved leave'):self.move(self.state,[self.a['id']],90)
  def test_detached_travel_moves_by_explicit_start(self):
   travel=schedule.travel_blocks(self.state,self.date)[0]
   self.state.setdefault('travelBlocks',{})[travel['id']]={'date':self.date,'duration':15,'start':travel['start'],'locked':False,'linked':False,'version':1}
@@ -61,10 +67,17 @@ class SelectionTests(unittest.TestCase):
   self.assertEqual(result['appointments'][self.a['id']]['start'],'09:00');self.assertEqual(result['appointments'][self.b['id']],before)
   own=[b for b in schedule.travel_blocks(result,self.date) if b['anchorId']==self.a['id']]
   self.assertTrue(own);self.assertTrue(all(b['technician']=='Bala' for b in own))
- def test_transfer_collision_rejects_whole_move(self):
+ def test_transfer_may_overlap_but_approved_leave_rejects_whole_move(self):
   self.state['appointments'][self.b['id']].update(start='09:00',technician='Bala',technicians=['Bala']);before=copy.deepcopy(self.state)
-  with self.assertRaisesRegex(Problem,'overlap'):schedule.save_travel(self.state,{'date':self.date,'action':'move_selection','ids':[self.a['id']],'delta':0,'fromTechnician':'Scott','toTechnician':'Bala'},self.user)
-  self.assertEqual(self.state,before)
+  result=schedule.save_travel(self.state,{'date':self.date,'action':'move_selection','ids':[self.a['id']],'delta':0,'fromTechnician':'Scott','toTechnician':'Bala'},self.user)
+  self.assertEqual(result['appointments'][self.a['id']]['technicians'],['Bala'])
+  self.assertEqual(result['appointments'][self.a['id']]['start'],'09:00')
+  self.assertEqual(result['appointments'][self.b['id']],before['appointments'][self.b['id']])
+  self.state['leaveRequests']={'leave':{'id':'leave','technician':'Bala','dates':[self.date],'status':'Approved','hoursPerDay':8,'leaveType':'Annual leave'}}
+  self.state['appointments'][self.b['id']].update(start='09:00',technician='Bala',technicians=['Bala'])
+  blocked=copy.deepcopy(self.state)
+  with self.assertRaisesRegex(Problem,'approved leave'):schedule.save_travel(self.state,{'date':self.date,'action':'move_selection','ids':[self.a['id']],'delta':0,'fromTechnician':'Scott','toTechnician':'Bala'},self.user)
+  self.assertEqual(self.state,blocked)
  def test_selected_travel_can_transfer_without_moving_its_booking(self):
   travel=schedule.travel_blocks(self.state,self.date)[0]
   result=schedule.save_travel(self.state,{'date':self.date,'action':'move_selection','ids':[travel['id']],'delta':0,'fromTechnician':'Scott','toTechnician':'Bala'},self.user)

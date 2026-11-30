@@ -38,6 +38,7 @@ export function blockPosition(appointment,range){
  return {left:100*(start-range.start)/(range.end-range.start),width:100*Math.max(0,end-start)/(range.end-range.start)}
 }
 export const assignedTechs=appointment=>Array.isArray(appointment.technicians)?appointment.technicians:[appointment.technician]
+export const isApprovedLeave=block=>block?.source==='leave'&&(block.leaveStatus||'Approved')==='Approved'
 export function reassignTechnician(appointment,from,to){
  const technicians=[...new Set(assignedTechs(appointment).map(name=>name===from?to:name))]
  return {...appointment,technician:technicians[0],technicians}
@@ -53,7 +54,7 @@ export function bookedTimeLabel(minutes){
 
 
 export function scheduleGaps(blocks,technician,range){
- const rows=blocks.filter(b=>!b.cancelled&&assignedTechs(b).includes(technician)).slice().sort((a,b)=>timeMinutes(a.start)-timeMinutes(b.start)||a.id.localeCompare(b.id))
+ const rows=blocks.filter(b=>!b.cancelled&&!(b.source==='leave'&&!isApprovedLeave(b))&&assignedTechs(b).includes(technician)).slice().sort((a,b)=>timeMinutes(a.start)-timeMinutes(b.start)||a.id.localeCompare(b.id))
  const gaps=[];let upper=null,end=0
  for(const lower of rows){
   const start=timeMinutes(lower.start)
@@ -85,5 +86,5 @@ export function travelSourceLabel(block){
  return block.estimatedSeconds!=null&&!block.routeError?'Calculated by Google Maps':'Automatic travel — calculation needs review'
 }
 export function travelTooltip(block){
- return `${travelSourceLabel(block)}\nFrom: ${block.origin||'Not recorded'}\nTo: ${block.destination||'Not recorded'}\n${block.start}–${timeText(timeMinutes(block.start)+block.duration)} · ${(block.duration/60).toFixed(2)} hours${block.routeError?'\n'+block.routeError:''}${block.routeConflict?'\nOverlaps another block or exceeds the available gap.':''}`
+ return `${travelSourceLabel(block)}\nFrom: ${block.origin||'Not recorded'}\nTo: ${block.destination||'Not recorded'}\n${block.start}–${timeText(timeMinutes(block.start)+block.duration)} · ${(block.duration/60).toFixed(2)} hours${block.routeError?'\n'+block.routeError:''}${block.routeConflict?'\nNeeds more time than the available gap, or conflicts with approved leave or the day bounds.':''}`
 }
