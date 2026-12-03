@@ -45,15 +45,36 @@ class ReminderRecipients(unittest.TestCase):
   self.state['reminderSettings']['timesheetRecipients']=['pending@example.nz']
   rows=[{**self.rows[0],'recipient':'pending@example.nz','kind':'timesheet'}]
   with patch.object(reminders,'dashboard',return_value=rows):self.assertEqual(reminders.due_reminders(self.state,self.now)[1],0)
+ def test_on_call_switch_defaults_on_preserves_older_settings_and_validates(self):
+  self.assertIs(reminders.settings_view(self.state)['onCallEnabled'],True)
+  self.state['reminderSettings']['onCallEnabled']=False
+  data={k:v for k,v in reminders.DEFAULTS.items() if not k.endswith('Recipients') and k!='onCallEnabled'}
+  state=reminders.save_settings(self.state,data)
+  self.assertFalse(reminders.on_call_enabled(state))
+  for value in (1,0,'yes',None):
+   with self.subTest(value=value),self.assertRaises(Problem):
+    reminders.save_settings(self.state,{**reminders.settings_view(self.state),'onCallEnabled':value})
+ def test_disabling_on_call_cancels_only_queued_on_call_mail(self):
+  reminders.queue(self.state,'staff@example.nz','Accept your on-call week','Body','oncall')
+  reminders.queue(self.state,'staff@example.nz','Vehicle reminder','Body','vehicle')
+  state=reminders.save_settings(self.state,{**reminders.settings_view(self.state),'onCallEnabled':False})
+  oncall=next(mail for mail in state['mailOutbox'].values() if mail['kind']=='oncall')
+  vehicle=next(mail for mail in state['mailOutbox'].values() if mail['kind']=='vehicle')
+  self.assertEqual(oncall['status'],'cancelled')
+  self.assertEqual(oncall['cancelReason'],'On-call function turned off')
+  self.assertEqual(vehicle['status'],'queued')
+  before=copy.deepcopy(state)
+  self.assertFalse(reminders.queue(state,'staff@example.nz','Blocked','Body','oncall'))
+  self.assertEqual(state,before)
  def test_api_permissions_roundtrip_and_etag(self):
   api=test_accounts.AccountsAPI();api.setUp()
   status,view,headers=api.call('/api/reminder-settings');self.assertEqual(status,200)
-  self.assertIn('recipientOptions',view);self.assertIn('stocktakeIntervalDays',view)
-  view.update(timesheetRecipients=['tech@example.nz'],vehicleRecipients=[],stocktakeRecipients=[],stocktakeIntervalDays=45,automaticStocktakes=False)
+  self.assertIn('recipientOptions',view);self.assertIn('stocktakeIntervalDays',view);self.assertIs(view['onCallEnabled'],True)
+  view.update(timesheetRecipients=['tech@example.nz'],vehicleRecipients=[],stocktakeRecipients=[],stocktakeIntervalDays=45,automaticStocktakes=False,onCallEnabled=False)
   self.assertEqual(api.call('/api/reminder-settings','POST',view,token='tech')[0],403)
   self.assertEqual(api.call('/api/reminder-settings','POST',view,match=False)[0],409)
   self.assertEqual(api.call('/api/reminder-settings','POST',view)[0],200)
   saved=api.call('/api/reminder-settings')[1]
-  for key in ('timesheetRecipients','vehicleRecipients','stocktakeRecipients','stocktakeIntervalDays','automaticStocktakes'):self.assertEqual(saved[key],view[key])
+  for key in ('timesheetRecipients','vehicleRecipients','stocktakeRecipients','stocktakeIntervalDays','automaticStocktakes','onCallEnabled'):self.assertEqual(saved[key],view[key])
 
 if __name__=='__main__':unittest.main()

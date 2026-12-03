@@ -5,10 +5,14 @@ from zoneinfo import ZoneInfo
 from core import Problem
 import accounts, vehicles, stocktake_sessions
 
-DEFAULTS = {'timesheetWeekday': 4, 'timesheetTime': '17:00', 'timesheetLeadHours': 24, 'timesheetRepeatHours': 24, 'vehicleLeadDays': 7, 'automaticTimesheets': False, 'automaticVehicles': False, 'timesheetRecipients': None, 'vehicleRecipients': None, 'stocktakeRecipients': None, 'leaveRecipients': []}
+DEFAULTS = {'timesheetWeekday': 4, 'timesheetTime': '17:00', 'timesheetLeadHours': 24, 'timesheetRepeatHours': 24, 'vehicleLeadDays': 7, 'automaticTimesheets': False, 'automaticVehicles': False, 'onCallEnabled': True, 'timesheetRecipients': None, 'vehicleRecipients': None, 'stocktakeRecipients': None, 'leaveRecipients': []}
 
 def settings(state):
     return {**DEFAULTS, **state.get('reminderSettings', {})}
+
+def on_call_enabled(state):
+    """Default to enabled so existing saved settings keep their current behaviour."""
+    return settings(state).get('onCallEnabled', True) is not False
 
 def recipient_options(state):
     return sorted([{'email':u['email'],'name':u.get('technician') or u.get('name') or u['email'],
@@ -29,6 +33,7 @@ def save_settings(state, data):
     import re
     if not isinstance(data.get('timesheetTime'), str) or not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', data['timesheetTime']): raise Problem(400, 'Choose a valid time sheet due time.')
     if any(type(data.get(k)) is not bool for k in ('automaticTimesheets', 'automaticVehicles')): raise Problem(400, 'Choose whether automatic reminders are enabled.')
+    if 'onCallEnabled' in data and type(data['onCallEnabled']) is not bool: raise Problem(400, 'Choose whether the on-call function is enabled.')
     cfg=settings(state)
     for key in DEFAULTS:
         if key.endswith('Recipients'):
@@ -41,12 +46,19 @@ def save_settings(state, data):
                 if any(v not in choices for v in values):raise Problem(400,'Choose staff accounts for time sheets and vehicles, or admin accounts for stock takes and leave notifications. Refresh the page if staff changed.')
                 values=sorted(set(values))
             cfg[key]=values
+        elif key=='onCallEnabled':
+            if key in data:cfg[key]=data[key]
         elif key!='timesheetRepeatHours':cfg[key]=data[key]
     repeat=data.get('timesheetRepeatHours',cfg['timesheetRepeatHours'])
     if type(repeat) is not int or not 1<=repeat<=168:raise Problem(400,'Enter a follow-up interval from 1 to 168 hours.')
     cfg['timesheetRepeatHours']=repeat
     result=copy.deepcopy(state)
     result['reminderSettings']=cfg
+    if not cfg['onCallEnabled'] and on_call_enabled(state):
+        cancelled_at=dt.datetime.now(dt.timezone.utc).isoformat()
+        for mail in result.get('mailOutbox',{}).values():
+            if mail.get('kind')=='oncall' and mail.get('status')=='queued':
+                mail.update(status='cancelled',finishedAt=cancelled_at,cancelReason='On-call function turned off')
     if 'stocktakeIntervalDays' in data or 'automaticStocktakes' in data:
         take=stocktake_sessions.config(state)
         interval=data.get('stocktakeIntervalDays',take['intervalDays']);automatic=data.get('automaticStocktakes',take['automatic'])
@@ -84,6 +96,7 @@ def within_delivery_hours(state, now=None):
 
 
 def queue(state, recipient, subject, body, kind, key=None, context=None):
+    if kind=='oncall' and not on_call_enabled(state): return False
     mails = state.setdefault('mailOutbox', {})
     if key and any(m.get('dedupe') == key for m in mails.values()): return False
     mid = str(uuid.uuid4())
@@ -216,7 +229,7 @@ def due_reminders(state, now=None):
     now = (now or dt.datetime.now(ZoneInfo('Pacific/Auckland'))).astimezone(ZoneInfo('Pacific/Auckland'))
     cfg = settings(state)
     count = 0
-    if state.get('onCallRoster'):
+    if cfg['onCallEnabled'] and state.get('onCallRoster'):
         import on_call_roster
         count += on_call_roster.rollover(result, now)
     for row in dashboard(state, now):
@@ -241,6 +254,10 @@ def deliver(store, local=False, now=None):
         item = next((m for m in state.get('mailOutbox', {}).values() if m['status'] == 'queued'), None)
         if not item: break
         mid = item['id']
+        if item['kind']=='oncall' and not on_call_enabled(state):
+            state['mailOutbox'][mid].update(status='cancelled',finishedAt=dt.datetime.now(dt.timezone.utc).isoformat(),cancelReason='On-call function turned off')
+            if store.commit(revision,state):processed+=1
+            continue
         context=item.get('context',{})
         if item['kind']=='timesheet' and context.get('technician') and sheet_submitted(state,context['technician'],context['weekStart']):
             state['mailOutbox'][mid].update(status='cancelled',finishedAt=dt.datetime.now(dt.timezone.utc).isoformat(),cancelReason='Time sheet submitted')

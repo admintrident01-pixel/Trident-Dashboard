@@ -1,7 +1,7 @@
 TRIDENT PROFESSIONAL POLISH AND SCHEDULE OVERLAP RELEASE CHECKPOINT
 ===================================================================
 
-STATUS: APPROVED BY USER - READY TO COMMIT, PUSH AND DEPLOY
+STATUS: PREVIOUS RELEASE PUBLISHED AND VERIFIED - ON-CALL/LOGO FOLLOW-UP AWAITING APPROVAL - 4 DECEMBER 2026
 Release date: 1 December 2026 (Pacific/Auckland)
 Branch: main
 Baseline commit: ce20131408ea83a4e05e5557a768e236d500bc8f
@@ -153,7 +153,7 @@ FALSE "SCHEDULE BUSY" ERROR FIX - 1 DECEMBER 2026
 - Package verification: current cumulative ZIP has 580 entries = 578 files + 2 directory markers. Exactly seven files differ from the archived pre-fix package: backend/app.py, backend/core.py, backend/schedule.py, backend/test_schedule.py, backend/test_schedule_etag.py, src/App.jsx and src/scheduleSync.js. All 578 files match master byte-for-byte.
 - Current package: outputs/Trident-dashboard-cumulative-update.zip; 1,512,900 bytes; SHA-256 FFB393DD1C57B3E7475D8C1F47FB647A55B326609A5273145D8CEF76916EC2C8.
 - Superseded package: outputs/Release history/Trident-dashboard-before-schedule-busy-fix-2026-12-01.zip; 1,512,678 bytes; SHA-256 477280DD409A6F91F067F882DA6F26D70E47A45B2F877F7A532D972224291FC3.
-- Production still serves the old all-409 retry bundle until an approved push. No commit, push or deployment has been made.
+- Before publication, production still served the old all-409 retry bundle. No commit, push or deployment had been made at that point.
 - Production asset verification: https://trident-dashboard.admintrident01.workers.dev/assets/TechSchedule-CMPwPsDp.js returned 200, contains "The schedule is busy" and does not contain "schedule-revision". The local built asset TechSchedule-Dx2z-HKv.js contains neither the old busy message nor any local copy of it, and contains the new revision code.
 - Final local rerun: backend 642 passed, 0 failed (89.591 s); Node 202 passed with the four known unrelated failures in stockTree and the three time-sheet test files.
 - Approval remains required before publishing this combined local release.
@@ -166,3 +166,34 @@ APPROVED PUBLICATION - 4 DECEMBER 2026
 - Pre-push re-verification: cumulative ZIP has 580 entries = 578 files + 2 directory markers; 578/578 files match both the worktree and master source byte-for-byte; SHA-256 FFB393DD1C57B3E7475D8C1F47FB647A55B326609A5273145D8CEF76916EC2C8.
 - Pre-push re-verification: backend test_schedule_etag + test_schedule 25 passed; Node schedule-sync/share/workflow/math/workshop suites 33 passed; targeted ESLint passed; production build passed in 117 modules and emitted assets/TechSchedule-Dx2z-HKv.js, which contains "schedule-revision" and does not contain "The schedule is busy"; git diff --check has no whitespace errors (line-ending advisory only).
 
+
+POST-RELEASE VERIFICATION - 4 DECEMBER 2026
+-------------------------------------------
+- Published commit: 272874beff92b2e7493afbe229aa49938b6faf22 ("Fix false schedule busy errors and complete approved UI release"). Local HEAD, origin/main and the pushed main branch all match this commit.
+- Frontend deployment verified: production index now references assets/index-C0pp8H8S.js. The lazy schedule bundle assets/TechSchedule-Dx2z-HKv.js returned HTTP 200 (94,899 bytes), contains "schedule-revision" and does not contain "The schedule is busy".
+- API deployment verified: Cloud Run /api/health returned {"ok":true,"version":"C"}. An authenticated schedule POST with deliberately stale If-Match "0" returned HTTP 409 with body error "The schedule changed while you were editing. Your edit has been kept; refresh to review the latest schedule." and code "schedule-revision". The request was rejected before any write.
+- Post-release live snapshot: outputs/release-backups/schedule-busy-fix_20261204-post-release.json (captured 2026-12-03T19:13:05Z; 34 endpoints; same range). All 34 endpoints returned HTTP 200.
+- Pre/post comparison: no appointments were removed or altered. Exactly one appointment was added by the signed-in user after publication: Opae Pepene, Allan Burney, 2026-12-04 at 12:30 for 180 minutes, urgency high, created 2026-12-03T19:09:01Z. Derived travelBlocks, connections and routeTotals changed on several dates because the approved schedule-overlap engine is now live; those fields are computed, not stored business records. Leave requests, timesheets (54, 3 drafts), stock (38 products, 62 assets), quotes (39), PDFs (30), office files (16, 9,626,033 bytes), users and settings were unchanged. Appointment count for the captured week moved 246 -> 247 solely because of the added appointment.
+- Local parity after release: HEAD = origin/main = 272874b; current cumulative package remains 578/578 byte-identical to both the worktree and master source; local Vite preview http://127.0.0.1:18780/ returned 200; local API /api/health returned 200 with mode local-development; local sample state remains populated (6 appointments, 3 travel blocks, 2 leave requests).
+- Temporary live-session token and browser scratch copies were removed after capture. Neither pre nor post snapshot contains the session token.
+
+
+ON-CALL MASTER SWITCH AND HEADER LOGO FOLLOW-UP - 4 DECEMBER 2026
+-----------------------------------------------------------------
+- Release state: local review only. No new commit, push or deployment has been made. HEAD and origin/main remain 272874beff92b2e7493afbe229aa49938b6faf22, and production remains the previously verified release.
+- On-call master switch: Settings now has an "Enable on-call function" control backed by onCallEnabled. It defaults to enabled; only an explicit false pauses the function.
+- Paused behaviour: roster changes and rollover are blocked, queued on-call mail is cancelled when saved, and no on-call mail is sent. Existing roster weeks, email history and time-sheet allowance records are preserved.
+- Resumed behaviour: enabling the function restores the real roster immediately without rebuilding assignments. On Call also reloads when Settings is saved or the page is revisited, fixing the stale paused view.
+- Logo: public/trident-logo-black.png restores the original black-background artwork used in the dashboard header. The transparent public/trident-logo.png remains in use on the sign-in and vehicle-check forms. The restored asset background is #202020, matching the header exactly.
+- Local visual check: the authenticated Email reminders page rendered the black-background header logo correctly with no horizontal overflow. At 1440 px the logo measured 104 x 32 px; at 390 px it measured 96 x 30 px, with the on-call switch fully visible. Evidence: outputs/Visual review/on-call-logo-desktop-2026-12-04.png and outputs/Visual review/on-call-logo-mobile-2026-12-04.png.
+- Backend verification: full suite 647 passed, 0 failed (90.661 s), using TEST_WORKBOOK=C:\Users\TECH11\Documents\Codex\2026-10-27\trident-schedule-only-update\work\performance-fixture.xlsx. Focused on-call/reminder selection 55 passed, 0 failed.
+- Frontend verification: targeted ESLint passed for src/App.jsx, src/OnCallRoster.jsx and src/ReminderSettings.jsx in both the worktree and master source. Production build passed in both locations with 117 modules.
+- Source parity: all 12 changed package files match between the worktree and master source C:\Users\TECH11\Documents\Trident-Complete-Computer-Transfer\outputs\Version C\Online. git diff --check has no whitespace errors (line-ending advisory only).
+- Previous package archived to outputs/Release history/Trident-dashboard-before-oncall-toggle-2026-12-04.zip; 1,512,900 bytes; SHA-256 FFB393DD1C57B3E7475D8C1F47FB647A55B326609A5273145D8CEF76916EC2C8.
+- Current cumulative package: outputs/Trident-dashboard-cumulative-update.zip; 1,525,614 bytes; 581 entries (579 files plus backend/ and src/ directory markers); SHA-256 A57E3D90FF892E2284968D67D97BB108AB47E69F775606530EC39B2AF39235AD.
+- Package verification: all 579 files match both the worktree and master source byte-for-byte; 0 worktree mismatches and 0 master mismatches.
+- Local services: Vite at http://127.0.0.1:18780/ and the local API at http://127.0.0.1:18782/api/health are running from the master source. The final setting is enabled and the populated 26-week roster is restored.
+- Approval: the user reviewed the local release and explicitly approved publication with "push update online" on 4 December 2026. A push to main automatically deploys the frontend and API.
+- Pre-release live snapshot: outputs/release-backups/oncall-logo_20261204-pre-release.json, captured 2026-12-03T23:57:43Z from an authenticated admin session. All 34 read-only endpoints returned HTTP 200.
+- Pre-release baseline: 7 active technicians; 54 timesheets (3 drafts); 35 leave requests; 38 stock products and 62 assets; 39 quotes; 30 PDFs; 16 office files totaling 9,626,033 bytes; 247 appointments across the captured two-week range.
+- The temporary session token is kept outside the release package and version control while the pre/post comparison is completed. It will be deleted after the post-release capture.

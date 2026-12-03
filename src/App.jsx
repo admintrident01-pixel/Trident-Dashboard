@@ -180,7 +180,7 @@ export default function App(){
 
   <a className="skip-content" href="#workspace-content" onClick={e=>{e.preventDefault();window.document.getElementById('workspace-content')?.focus()}}>Skip to page content</a>{!navigationVisible&&<div className="portal-navigation-reveal"><button aria-label="Show navigation" onClick={()=>setNavigationOpen(true)}><Icon name="menu" size={13}/>Show navigation</button></div>}<header className="portal-header" hidden={!navigationVisible}>
 
-   <button className="portal-brand" aria-label="Trident home" onClick={()=>navigate(homePage(session))}><img src="/trident-logo.png" alt="Trident Community Equipment"/></button>
+   <button className="portal-brand" aria-label="Trident home" onClick={()=>navigate(homePage(session))}><img src="/trident-logo-black.png" alt="Trident Community Equipment"/></button>
 
    <nav className="portal-desktop-nav" aria-label="Main navigation">{modules.filter(([key])=>allowed(key)).map(([key,name])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{name}</button>)}</nav>
    <details className="portal-mobile-modules" ref={mobileModules} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
@@ -220,7 +220,7 @@ export default function App(){
    </dialog>}
   </section>}
 
-  {(page==='oncall'||visitedPages.oncall)&&<section hidden={page!=='oncall'}><OnCallRoster request={request}/></section>}
+  {(page==='oncall'||visitedPages.oncall)&&<section hidden={page!=='oncall'}><OnCallRoster request={request} active={page==='oncall'}/></section>}
 
   {(page==='leave'||visitedPages.leave)&&<section hidden={page!=='leave'}><LeaveForms technician={session.technician} isAdmin={isAdmin} request={request} active={page==='leave'} onChanged={()=>{timesheetFrame.current?.contentWindow.postMessage({type:'trident-leave-updated'},location.origin);window.dispatchEvent(new Event('trident-leave-updated'))}}/></section>}
 

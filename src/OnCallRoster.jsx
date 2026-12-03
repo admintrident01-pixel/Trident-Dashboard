@@ -92,7 +92,7 @@ function planGroups(rows){
  return groups
 }
 
-export default function OnCallRoster({request}){
+export default function OnCallRoster({request,active=true}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[focus,setFocus]=useState(0)
  const [dialog,setDialog]=useState(null),[selectedTech,setSelectedTech]=useState(''),[orderDraft,setOrderDraft]=useState([]),[planDraft,setPlanDraft]=useState([]),[eligibleDraft,setEligibleDraft]=useState([]),[dayDraft,setDayDraft]=useState([]),[emailChange,setEmailChange]=useState(true)
 
@@ -103,19 +103,21 @@ export default function OnCallRoster({request}){
  },[request])
 
  useEffect(()=>{
-  let active=true
-  request('/api/on-call',{cache:'no-store'}).then(result=>{if(active)setData(result.data)}).catch(problem=>{if(active)setError(problem.message)})
-  return()=>{active=false}
- },[request])
+  if(!active)return
+  let current=true
+  request('/api/on-call',{cache:'no-store'}).then(result=>{if(current){setData(result.data);setError('')}}).catch(problem=>{if(current)setError(problem.message)})
+  return()=>{current=false}
+ },[request,active])
 
  useEffect(()=>{
-  if(!data)return
+  if(!active||!data)return
   const refresh=()=>{if(document.visibilityState==='hidden')return;load().catch(()=>{})}
   const timer=setInterval(refresh,60000)
   window.addEventListener('focus',refresh)
+  window.addEventListener('trident-settings-saved',refresh)
   document.addEventListener('visibilitychange',refresh)
-  return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}
- },[data,load])
+  return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener('trident-settings-saved',refresh);document.removeEventListener('visibilitychange',refresh)}
+ },[active,data,load])
 
  useEffect(()=>{
   if(!dialog)return
@@ -192,6 +194,15 @@ export default function OnCallRoster({request}){
  function resetDayDraft(){setDayDraft(current=>current.map(item=>({...item,choice:'__inherit__'})))}
 
  if(!data)return <main className="oncall-page"><div className="oncall-head"><div><h1>On call</h1></div></div><p className="module-loading" role="status">Loading this week’s roster…</p>{error&&<p role="alert" className="oncall-alert">{error} <button className="oncall-text" onClick={()=>{setError('');load().catch(problem=>setError(problem.message))}}>Try again</button></p>}</main>
+
+ if(data.enabled===false)return <main className="oncall-page oncall-paused">
+  <div className="oncall-head"><div><h1>On call</h1><p>The on-call function is currently paused.</p></div></div>
+  {error&&<p role="alert" className="oncall-alert">{error}</p>}
+  <section className="oncall-card oncall-paused-card" aria-labelledby="oncall-paused-title">
+   <span className="oncall-paused-icon"><Icon name="phone" size={22}/></span>
+   <div><h2 id="oncall-paused-title">On-call is turned off</h2><p>{data.message}</p><p>{data.isAdmin?'An administrator can turn it back on in Settings → Email reminders. The existing roster, email history and time-sheet allowance records remain saved.':'An administrator can turn it back on. The existing roster and history remain saved.'}</p></div>
+  </section>
+ </main>
 
  const rows=data.rows,maxFocus=Math.max(0,rows.length-2),index=Math.min(focus,maxFocus),current=rows[index],next=rows[index+1],groups=planGroups(planDraft)
 

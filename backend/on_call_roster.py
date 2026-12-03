@@ -537,6 +537,7 @@ def read(state, user, now=None):
     for row in reversed(block.get('activity', [])[-20:]):
         activity.append({**row, 'actorName': _actor_name(snapshot, row.get('actor', ''))})
     return {
+        'enabled': True,
         'currentWeek': monday.isoformat(),
         'weekNumber': monday.isocalendar()[1],
         'year': monday.isocalendar()[0],
@@ -568,6 +569,9 @@ def _record_for(block, week):
 def action(state, data, user, now=None):
     if not isinstance(data, dict):
         raise Problem(400, 'Invalid on-call change.')
+    import reminders
+    if not reminders.on_call_enabled(state):
+        raise Problem(409, 'On-call is turned off. An administrator can enable it in Settings, Email reminders.')
     kind = data.get('action')
     if kind not in ('accept', 'handover', 'release', 'grab', 'order', 'plan', 'eligibility', 'days', 'resend'):
         raise Problem(400, 'Choose a valid on-call action.')
@@ -939,6 +943,9 @@ def _notify_events(state, block, events, at):
 
 
 def rollover(state, now=None):
+    import reminders
+    if not reminders.on_call_enabled(state):
+        return 0
     at = _now(now)
     events = []
     block, _ = _prepare(state, at, events)

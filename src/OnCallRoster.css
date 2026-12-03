@@ -12,6 +12,11 @@
 .oncall-switch .oncall-switch-current{padding:0 12px;color:#17345f;font-weight:700;font-size:12px;gap:6px}
 .oncall-alert{margin:0 0 12px;padding:9px 12px;border:1px solid #e7b8b8;background:#fdf3f3;border-radius:6px;color:#8b2525;font-size:12px}
 .oncall-notice{margin:0 0 12px;padding:9px 12px;border:1px solid #bfd8c8;background:#f1f9f4;border-radius:6px;color:#2a6b4a;font-size:12px}
+.oncall-paused-card{display:flex;align-items:flex-start;gap:16px;padding:22px;max-width:720px;border-color:var(--td-amber-line)}
+.oncall-paused-icon{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:50%;background:var(--td-amber-soft);color:var(--td-amber-line)}
+.oncall-paused-card h2{margin:0 0 8px;font-size:19px;color:var(--td-ink)}
+.oncall-paused-card p{margin:0 0 8px;font-size:12.5px;line-height:1.6;color:var(--td-muted)}
+.oncall-paused-card p:last-child{margin-bottom:0}
 .oncall-card{background:#fff;border:1px solid #e1e8f1;border-radius:10px;margin-bottom:14px;box-shadow:0 1px 2px #17345f06}
 .oncall-weeks{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);overflow:hidden}
 .oncall-half{padding:18px 22px 17px;min-width:0}
@@ -192,6 +197,8 @@ button.oncall-daychip:disabled{cursor:not-allowed}
 }
 @media(max-width:480px){
  .oncall-head h1{font-size:24px}
+ .oncall-paused-card{padding:18px;gap:12px}
+ .oncall-paused-icon{width:40px;height:40px}
  .oncall-half h2{font-size:24px}
  .oncall-half h2.muted{font-size:20px}
  .oncall-actions{gap:6px}

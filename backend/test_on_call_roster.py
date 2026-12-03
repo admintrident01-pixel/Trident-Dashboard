@@ -318,6 +318,60 @@ class OnCallRosterTests(unittest.TestCase):
         self.assertEqual([mail['to'] for mail in new], ['tech@example.nz'])
         self.assertIn('Sun 8 Nov, 5 pm', new[0]['body'])
 
+    def test_master_switch_blocks_roster_without_initialising_it(self):
+        self.api.store.state['reminderSettings'] = {**reminders.DEFAULTS, 'onCallEnabled': False}
+        with self.at():
+            code, body, _ = self.api.call('/api/on-call')
+        self.assertEqual(code, 200, body)
+        self.assertFalse(body['enabled'])
+        self.assertTrue(body['isAdmin'])
+        self.assertIn('turned off', body['message'])
+        self.assertNotIn('onCallRoster', self.api.store.state)
+        with self.at():
+            tech_code, tech_body, _ = self.api.call('/api/on-call', token='tech')
+            blocked, blocked_body, _ = self.api.call('/api/on-call', 'POST', {'action': 'release', 'weekStart': MONDAY})
+        self.assertEqual(tech_code, 200, tech_body)
+        self.assertFalse(tech_body['isAdmin'])
+        self.assertEqual(blocked, 409, blocked_body)
+        self.assertIn('turned off', blocked_body['error'])
+        self.assertNotIn('onCallRoster', self.api.store.state)
+        with self.assertRaisesRegex(Problem, 'turned off'):
+            on_call_roster.action(self.api.store.state, {'action': 'accept', 'weekStart': MONDAY}, self.tech, now=NOW)
+
+    def test_master_switch_pauses_rollover_and_cancels_pending_mail(self):
+        seeded = on_call_roster.initialise(self.state, now=NOW)
+        reminders.queue(seeded, 'tech@example.nz', 'Accept your on-call week', 'Body', 'oncall')
+        seeded['reminderSettings'] = {**reminders.DEFAULTS, 'onCallEnabled': False}
+        seeded['stockTakeSettings'] = {'intervalDays': 90, 'automatic': False}
+        before = len(seeded['mailOutbox'])
+        with self.at():
+            self.assertEqual(on_call_roster.rollover(seeded, NOW), 0)
+            result, count = reminders.due_reminders(seeded, NOW)
+        self.assertEqual(count, 0)
+        self.assertEqual(len(result['mailOutbox']), before)
+        store = test_accounts.MemoryStore(result)
+        self.assertEqual(reminders.deliver(store, local=True), 1)
+        mail = next(iter(store.state['mailOutbox'].values()))
+        self.assertEqual(mail['status'], 'cancelled')
+        self.assertEqual(mail['cancelReason'], 'On-call function turned off')
+
+    def test_reenabling_keeps_the_existing_roster_and_history(self):
+        seeded = on_call_roster.initialise(self.state, now=NOW)
+        self.api.store.state['onCallRoster'] = seeded['onCallRoster']
+        weeks = copy.deepcopy(seeded['onCallRoster']['weeks'])
+        self.api.store.state['reminderSettings'] = {**reminders.DEFAULTS, 'onCallEnabled': False}
+        with self.at():
+            disabled, view, _ = self.api.call('/api/on-call')
+        self.assertEqual(disabled, 200, view)
+        self.assertFalse(view['enabled'])
+        self.api.store.state['reminderSettings']['onCallEnabled'] = True
+        with self.at():
+            enabled, view, _ = self.api.call('/api/on-call')
+        self.assertEqual(enabled, 200, view)
+        self.assertTrue(view['enabled'])
+        self.assertEqual(len(view['rows']), 26)
+        self.assertEqual(self.api.store.state['onCallRoster']['weeks'], weeks)
+
     def test_unrelated_state_is_preserved(self):
         self.state['quotes'] = {'a': 1}
         self.state['stock'] = {'b': 2}

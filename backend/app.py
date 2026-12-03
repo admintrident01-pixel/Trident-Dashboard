@@ -621,12 +621,16 @@ class Application:
       headers=[h for h in headers if h[0]!='ETag'];headers.append(('ETag',state_tag(state,'quote-settings',('workbook',))))
 
      elif path=='/api/on-call' and method=='GET':
-      if not state.get('onCallRoster'):
-       revision,state=self.write(revision,state,lambda current:on_call_roster.initialise(current,email),actor=email,keys=('onCallRoster',),error='The roster was just set up. Refresh and try again.')
-      payload=on_call_roster.read(state,user)
-      headers=[h for h in headers if h[0]!='ETag'];headers.append(('ETag',state_tag(state,'on-call',('onCallRoster',))))
+      if not reminders.on_call_enabled(state):
+       payload={'enabled':False,'isAdmin':user['role']=='admin','message':'The on-call function is turned off. Roster actions and on-call emails are paused.'}
+      else:
+       if not state.get('onCallRoster'):
+        revision,state=self.write(revision,state,lambda current:on_call_roster.initialise(current,email),actor=email,keys=('onCallRoster',),error='The roster was just set up. Refresh and try again.')
+       payload=on_call_roster.read(state,user)
+      headers=[h for h in headers if h[0]!='ETag'];headers.append(('ETag',state_tag(state,'on-call',('onCallRoster','reminderSettings'))))
 
      elif path=='/api/on-call' and method=='POST':
+      if not reminders.on_call_enabled(state):raise Problem(409,'On-call is turned off. An administrator can enable it in Settings, Email reminders.')
       change=self.body(environ)
       revision,state=self.write(revision,state,lambda current:on_call_roster.action(current,change,user),actor=email,keys=('onCallRoster',),error='The roster changed. Refresh and try again.')
       payload=on_call_roster.read(state,user)
@@ -634,7 +638,7 @@ class Application:
        if reminders.mail_mode(self.local)!='unconfigured':reminders.deliver(self.store,self.local)
       except Exception:
        logging.exception('On-call change saved; queued notification delivery will be checked by the scheduler.')
-      headers=[h for h in headers if h[0]!='ETag'];headers.append(('ETag',state_tag(state,'on-call',('onCallRoster',))))
+      headers=[h for h in headers if h[0]!='ETag'];headers.append(('ETag',state_tag(state,'on-call',('onCallRoster','reminderSettings'))))
 
      elif path=='/api/leave' and method=='GET':payload={'requests':[r for r in state.get('leaveRequests',{}).values() if user['role']=='admin' or r['technician']==user['technician']],'technicians':[t for t in timesheets.settings(state)['technicians'] if user['role']=='admin' or t['name']==user['technician']],'lunchStart':schedule.settings(state)['lunchStart']}
 
