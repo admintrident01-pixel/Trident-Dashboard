@@ -277,7 +277,7 @@ def save(state,data,user):
 
     if identifier and not old: raise Problem(404,'This appointment is no longer available. Refresh the schedule.')
 
-    if old and data.get('version')!=old['version']: raise Problem(409,'This appointment changed. Refresh and reopen it.')
+    if old and data.get('version')!=old['version']: raise Problem(409,'This appointment changed. Refresh and reopen it.','schedule-revision')
 
     action=data.get('action','save')
 

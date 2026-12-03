@@ -1,0 +1,168 @@
+TRIDENT PROFESSIONAL POLISH AND SCHEDULE OVERLAP RELEASE CHECKPOINT
+===================================================================
+
+STATUS: APPROVED BY USER - READY TO COMMIT, PUSH AND DEPLOY
+Release date: 1 December 2026 (Pacific/Auckland)
+Branch: main
+Baseline commit: ce20131408ea83a4e05e5557a768e236d500bc8f
+Baseline title: Polish dashboard UI and quote layout
+Approval required: Yes. A push to main automatically deploys the frontend and API.
+
+RELEASE SCOPE
+-------------
+- Completed a sitewide professional polish of the shared desktop and mobile shell.
+- Refined the 56 px desktop header and white logo tile, added a responsive module selector below 1340 px and a two-row mobile header below 660 px.
+- Added clear, consistent empty states across working modules instead of blank tables or panels.
+- Made wide tables and schedule/history strips keyboard-scrollable with visible directional edge fades.
+- Improved responsive page action bars, time-sheet history actions, the Settings rail and the Stock filter strip.
+- Corrected mobile My day and Time sheet headings, spacing and dialog presentation.
+- Appointments, recurring notes, appointment-type notes and manual/saved travel may now overlap for the same technician at the same time.
+- Overlapping schedule blocks are rendered in readable side-by-side lanes instead of being stacked on top of one another.
+- Approved leave is the only hard scheduling conflict. Appointments, notes and travel cannot be saved over approved leave.
+- Pending leave remains visible but does not block appointments, notes or travel.
+- Automatic travel remains limited to the gap between neighbouring bookings. It does not fill space over an overlapping appointment or note.
+- Manual/saved travel may overlap appointments, notes, other travel and pending leave. Travel that exceeds the available gap or conflicts with approved leave is flagged for review.
+- Moving a booked appointment as a standalone block still requires it to be unbooked first.
+- Resize and gap-pack operations preserve valid overlaps and only move eligible flexible appointments. Approved leave remains a hard stop.
+- Schedule checks and empty-day guidance now explain that appointments, notes and travel may overlap and that only approved leave is a hard conflict.
+- Fixed the narrow mobile schedule toolbar so its action group wraps and Book appointment remains fully visible at 390 px.
+- Updated THEME-RULE.md and outputs/UI-INTERACTION-MAP.md for the new responsive, scroll, empty-state and overlap rules.
+- Mobile admin reminders now become labelled cards below 700 px instead of forcing a clipped five-column table. The four sort controls remain available above the cards and each reminder action spans the card width.
+
+WHOLE-SITE REVIEW
+-----------------
+All 12 modules were reviewed and swept at 15 responsive widths (180 checks) with zero document-level horizontal overflow. The reviewed professional-polish screenshots cover every module at 1440 px and 390 px.
+Remaining follow-up opportunities recorded for later releases:
+- Some mobile controls remain smaller than the preferred touch target; compact schedule density must be preserved while improving hit areas.
+- Narrow technician columns can make appointment text and controls cramped.
+- Sortable table headers are not fully consistent with the shared Deep Current control treatment.
+- Several asynchronous actions could use clearer in-context loading and success feedback.
+- Page-level primary, secondary and destructive actions can be prioritised more consistently.
+Evidence:
+- outputs/Analysis/UI-UX-AUDIT-2026-11-15.txt
+- outputs/Visual review/site-audit-2026-11-27/desktop-contact-sheet.png
+- outputs/Visual review/site-audit-2026-11-27/mobile-metrics.json
+
+LOCAL VERIFICATION
+------------------
+- Backend tests: 642 passed, 0 failed (93.446 s).
+  Command context: TEST_WORKBOOK=C:\Users\TECH11\Documents\Codex\2026-10-27\trident-schedule-only-update\work\performance-fixture.xlsx
+  Log: outputs/python-test-run-final-20261130.log
+- Node tests: 110 passed, 1 unrelated known failure.
+  Known failure: tests/stockTree.test.mjs expects ['a','b'] but receives ['a']. This stock tree assertion predates and is outside the schedule overlap release.
+  Log: outputs/node-test-run-final-20261130.log
+- Targeted ESLint: passed in both the GitHub working copy and master source.
+- Production build: passed in both locations, 117 modules.
+- Final targeted ESLint after the reminder-card change: passed in both locations.
+- Final production build after the reminder-card change: passed in both locations, 117 modules.
+- Current mastered build assets include:
+  - assets/index-hZs_dFRy.js
+  - assets/TechSchedule-BkTnkRE4.js
+  - assets/TechSchedule-Cii_lPyC.css
+  - assets/index-DizvLjZc.css
+- git diff --check: no whitespace errors (Git line-ending advisory only for backend/schedule_release.py).
+- Responsive sweep: 180 checks across all 12 modules and 15 widths; zero document-level horizontal overflow.
+- Time sheet dialog: opened and closed without saving at both 1440 px and 390 px.
+- Quote editor and Quote details / Calculate labour panels were exercised successfully during the review.
+- Local preview after final restart: http://127.0.0.1:18780/ serving the master source.
+- Local API health: http://127.0.0.1:18782/api/health returned mode local-development.
+- Master preview confirmed on the populated 10 October 2026 schedule, including the real Rick Leef and Scott Yearbury appointments and travel.
+- Local sample data has no active pending or approved leave on that day; pending/approved leave enforcement is covered by backend tests.
+- Final mobile reminder review at 390 x 900 px: reminder rows render as labelled cards, sorting switches correctly between ascending and descending task order, pagination remains usable and the preview-email action is full width.
+- Final reminder page width check: document width was 375 px inside a 390 px viewport, with no document-level horizontal overflow.
+- Focused schedule overlap and gap tests after the final change: 13 passed, 0 failed.
+- The browser viewport was reset and the master preview was returned to the populated 10 October 2026 schedule before the release review.
+
+VISUAL EVIDENCE
+---------------
+- outputs/Visual review/professional-polish-2026-11-30/
+  All 12 modules at 1440 px and 390 px.
+- outputs/Visual review/professional-polish-mobile-timesheet-20261130.png
+- outputs/Visual review/schedule-overlap-live-desktop-20261130.png
+- outputs/Visual review/schedule-overlap-live-desktop-rick-20261130.png
+- outputs/Visual review/schedule-overlap-live-mobile-390-20261130.png
+- outputs/Visual review/schedule-overlap-desktop-2026-11-30.png
+  SHA-256: B1010C140E519606EBCFE0192BEE21791937467A8FCB7848AAB6EEB8B1AA8DE5
+- outputs/Visual review/schedule-overlap-checks-2026-11-30.png
+  SHA-256: 0BE60F1A5D6AC3AB8ED99DCA16BFD393C6828CBB9C42DC61BD8D398B3BEEEB2C
+- outputs/Visual review/schedule-overlap-mobile-2026-11-30.png
+  SHA-256: 11C6327CF0355B752D4332F02A12C8D9F95342BDD5BEE6C6D7099AC7C8BBD531
+- outputs/Visual review/professional-polish-2026-11-30/mobile-reminder-cards-20261201.png
+  Bytes: 28,512; SHA-256: 5596D504BF25C2DEA4FEA608F80E341E1E25F6D4B27AB99659D049505D9C34C0
+
+MASTER SOURCE AND RECOVERY
+--------------------------
+- Master source: C:\Users\TECH11\Documents\Trident-Complete-Computer-Transfer\outputs\Version C\Online
+- Only the ten reviewed source/document files were overlaid non-destructively. .local-data, uploads and master-only legacy files were preserved.
+- The final reminder-card follow-up overlaid only src/ReminderDashboard.jsx, public/trident-ui-theme.css, THEME-RULE.md and outputs/UI-INTERACTION-MAP.md. No database, upload or other business file was included in the overlay.
+- Master quotes.db hash before and after the overlay: 9E2C9C03D9E3875F9AC7992C5DDC5C958A2FD1F341FE5039154D420AC1F52DFD.
+- A post-review local reminder-worker pass after midnight added two stocktake email previews and refreshed reminderSentKeys. A full state comparison against master-local-data-before-overlap-proof-20261130.db found no changes to quotes, appointments, travel, leave, stock, assets, users, settings, Shared resources or other business records.
+- Master targeted ESLint and the 117-module production build passed.
+- Port 18780 was restarted from the master source rather than the GitHub working copy; the live page and populated schedule were confirmed.
+- All 578 files in the cumulative package match the master source byte-for-byte.
+- Master source backup before the professional-polish overlay:
+  outputs/release-backups/master-source-before-professional-polish-20261130-173727.zip
+  Bytes: 46,722
+  SHA-256: 0545D2DF0E3101D37BEBB40741C74114936E070C94BC6AFF3FB66CB831597620
+- Master source backup before overlay:
+  outputs/release-backups/master-source-before-schedule-overlap-20261130.zip
+  SHA-256: D6260AB301AA6202075414ACC507844C75F71B91202248EF919CBDCB3D078284
+- Master .local-data backup before overlay:
+  outputs/release-backups/master-local-data-before-schedule-overlap-20261130.zip
+  SHA-256: 1DC506CBAC23FDEBFEA74F3BB8842DD6C35B50055058D946E2BC61A934B2CC6A
+
+PACKAGES
+--------
+- Superseded cumulative package archived at:
+  outputs/Release history/Trident-dashboard-before-professional-polish-2026-11-30.zip
+  Bytes: 1,507,419
+  SHA-256: E3D4D9D8C1BB8E3B1E8F31AF5146BE97A128033486875CCEE027E23C3EA503CA
+- Immediately preceding cumulative package archived at:
+  outputs/Release history/Trident-dashboard-before-reminder-mobile-cards-2026-12-01.zip
+  Bytes: 1,512,200
+  SHA-256: ECCCA61C7077C1128C518C4516844D79E644D885C95794C8BE390C9F26D07672
+- Current cumulative package:
+  outputs/Trident-dashboard-cumulative-update.zip
+  Bytes: 1,512,678; entries: 578
+  SHA-256: 477280DD409A6F91F067F882DA6F26D70E47A45B2F877F7A532D972224291FC3
+- All 578 package entries were verified byte-for-byte against both the worktree and master source after the final update: 578/578 matched in each location.
+- The established package scope is retained: node_modules, .local-data, dist, outputs, top-level tests, work-tests and environment/runtime files are excluded.
+- Three package entries differ from the immediately preceding archived package: THEME-RULE.md, public/trident-ui-theme.css and src/ReminderDashboard.jsx. The updated outputs/UI-INTERACTION-MAP.md remains a supporting document outside the package scope.
+
+ROLLBACK TARGET
+---------------
+If approval is not given, keep this worktree and package for review; no online change is required. If a published release must later be rolled back, restore outputs/Release history/Trident-dashboard-before-professional-polish-2026-11-30.zip and revert the release commit to baseline ce20131 while retaining the backups and screenshots.
+
+PENDING APPROVAL ACTIONS
+------------------------
+1. The user reviews http://127.0.0.1:18780/ and explicitly approves or declines this release.
+2. If approved, capture and compare the live register and uploaded-file inventory before publishing.
+3. Commit and push the approved release; the push starts frontend and API deployment.
+4. Verify the production assets, API health and live business data against the pre-release snapshot.
+5. Bring the local working copy and local preview back to exact production parity after publication.
+
+FALSE "SCHEDULE BUSY" ERROR FIX - 1 DECEMBER 2026
+--------------------------------------------------
+- Root cause: the frontend retried every HTTP 409 schedule response three times, then replaced the server message with "The schedule is busy. Your changes are kept; try Save again." That converted genuine domain conflicts such as approved leave, stale appointment versions and movement restrictions into a misleading busy error.
+- Fix: schedule revision responses now carry code "schedule-revision". The frontend retries only a 409 with that code during an ordinary Save. Approved-leave and other domain 409s surface immediately, once, with the original server message. Exhausted revision races keep the server's "schedule changed" guidance instead of saying busy.
+- Backend changes: Problem supports optional code/details; schedule POST conflict responses include the code; appointment version mismatch is tagged schedule-revision; approved leave remains untagged.
+- Frontend changes: request errors preserve code/details; only the explicit revision code is eligible for the bounded merge-and-retry path.
+- Local regression checks: targeted Node schedule tests 34 passed; targeted backend schedule/ETag tests 25 passed. The earlier full runs were backend 642 passed, 0 failed, and Node 202 passed with four known unrelated timesheet/stock-tree failures.
+- Lint and the 117-module production build passed in both the GitHub working copy and master source.
+- Local app: preview http://127.0.0.1:18780/ is running from master source; API health http://127.0.0.1:18782/api/health returned 200. Production has not received this fix.
+- Package verification: current cumulative ZIP has 580 entries = 578 files + 2 directory markers. Exactly seven files differ from the archived pre-fix package: backend/app.py, backend/core.py, backend/schedule.py, backend/test_schedule.py, backend/test_schedule_etag.py, src/App.jsx and src/scheduleSync.js. All 578 files match master byte-for-byte.
+- Current package: outputs/Trident-dashboard-cumulative-update.zip; 1,512,900 bytes; SHA-256 FFB393DD1C57B3E7475D8C1F47FB647A55B326609A5273145D8CEF76916EC2C8.
+- Superseded package: outputs/Release history/Trident-dashboard-before-schedule-busy-fix-2026-12-01.zip; 1,512,678 bytes; SHA-256 477280DD409A6F91F067F882DA6F26D70E47A45B2F877F7A532D972224291FC3.
+- Production still serves the old all-409 retry bundle until an approved push. No commit, push or deployment has been made.
+- Production asset verification: https://trident-dashboard.admintrident01.workers.dev/assets/TechSchedule-CMPwPsDp.js returned 200, contains "The schedule is busy" and does not contain "schedule-revision". The local built asset TechSchedule-Dx2z-HKv.js contains neither the old busy message nor any local copy of it, and contains the new revision code.
+- Final local rerun: backend 642 passed, 0 failed (89.591 s); Node 202 passed with the four known unrelated failures in stockTree and the three time-sheet test files.
+- Approval remains required before publishing this combined local release.
+
+APPROVED PUBLICATION - 4 DECEMBER 2026
+--------------------------------------
+- The user reviewed the local preview and explicitly approved publishing this combined schedule overlap and false "schedule busy" release.
+- Pre-release live snapshot captured successfully before publication: outputs/release-backups/schedule-busy-fix_20261204-pre-release.json (1,789,656 bytes; captured 2026-12-03T19:03:38Z; 34 endpoints; schedule range 23 November-6 December 2026).
+- Pre-release live summary: 54 timesheets (3 drafts), 32 leave requests, 38 stock products, 62 assets, 39 quotes, 30 PDFs, 16 office files (9,626,033 bytes), 246 current-week appointments, 7 active technicians.
+- Pre-push re-verification: cumulative ZIP has 580 entries = 578 files + 2 directory markers; 578/578 files match both the worktree and master source byte-for-byte; SHA-256 FFB393DD1C57B3E7475D8C1F47FB647A55B326609A5273145D8CEF76916EC2C8.
+- Pre-push re-verification: backend test_schedule_etag + test_schedule 25 passed; Node schedule-sync/share/workflow/math/workshop suites 33 passed; targeted ESLint passed; production build passed in 117 modules and emitted assets/TechSchedule-Dx2z-HKv.js, which contains "schedule-revision" and does not contain "The schedule is busy"; git diff --check has no whitespace errors (line-ending advisory only).
+

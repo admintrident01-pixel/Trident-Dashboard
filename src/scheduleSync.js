@@ -59,9 +59,11 @@ export async function saveSharedAppointment(request,{appointment,action='save',s
   if(action!=='save'&&base?.id&&latest?.version!==base.version)throw Object.assign(Error('This appointment changed. The latest schedule has loaded; review it before repeating this action.'),{snapshot:current})
   try{return await scheduleRequest(request,'/api/schedule',{method:'POST',headers:{'Content-Type':'application/json','If-Match':token},body:JSON.stringify({...payload,source:appointment.source||payload.source,edge:appointment.edge,originalDate:appointment.originalDate||base?.date||snapshot.date,action,sendEmail})})}
   catch(error){
-   if(error.status!==409)throw Object.assign(error,{snapshot:current})
+   // Only an explicit revision race is safe to merge and retry. Domain conflicts
+   // such as approved leave are final; keep the server's own message.
+   if(error.status!==409||error.code!=='schedule-revision'||action!=='save')throw Object.assign(error,{snapshot:current})
    await readLatest()
-   if(attempt===2)throw Object.assign(Error('The schedule is busy. Your changes are kept; try Save again.'),{status:409,snapshot:current})
+   if(attempt===2)throw Object.assign(Error(error.message||'The schedule changed while saving. Your changes are kept; review the latest schedule and try Save again.'),{status:409,code:error.code,snapshot:current})
   }
  }
 }

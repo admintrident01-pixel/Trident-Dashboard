@@ -90,6 +90,35 @@ Motion: `140ms` colour/press, `220ms` transform/dialog, ease
 - Sort headers are transparent and quiet. Hover turns them teal. The active
   triangular arrow uses teal; both triangles remain visible.
 - Row hover uses a very light teal wash.
+- Below `700px`, reminder tables become stacked cards with labelled values and a
+  full-width emailable action. Keep the four sort controls above the cards and do
+  not reintroduce a clipped five-column table.
+
+### Empty states
+
+- Use the shared `EmptyState` component and `.td-empty-state` treatment for an
+  empty collection, list or filter result. Do not leave a bare table shell or a
+  sentence fragment where a complete empty state belongs.
+- Keep the state informative: one Feather icon in a soft-teal tile, a short navy
+  title, and one muted line explaining what will appear or what to do next.
+- The wrapper exposes `role="status"` so the state is announced without stealing
+  focus. Use the smallest icon and padding that still preserves the hierarchy.
+
+### Responsive shell and action bars
+
+- The desktop portal header is 56px high. The logo sits on a white tile so the
+  asset's black background never creates a seam against the dark header.
+- Below 1340px, replace the full desktop navigation with the labelled module
+  selector. Below 660px, use the deliberate two-row 110px header with the brand,
+  account actions and a full-width module selector. Do not compress the nav back
+  into an unreadable strip.
+- The module selector opens as a two-column white menu with 44px touch rows,
+  clear active and focus states, and a bounded height. Its chevron rotates when
+  open.
+- Page-level action groups stay beside the heading while space allows. At 900px
+  they move to their own full-width row; at 560px the time-sheet history actions
+  become a single vertical stack. Keep the primary action visible and do not
+  introduce document-level horizontal overflow.
 
 ### Cards, rows and schedule blocks
 
@@ -133,8 +162,32 @@ Motion: `140ms` colour/press, `220ms` transform/dialog, ease
 - Travel blocks stay completely flat in every interaction state: no tilt, lift,
   shadow, glow, filter or internal gradient. Leave, lunch and note blocks keep
   their existing flat fills but expand in place like other non-travel blocks.
+- Appointments, appointment-type notes, recurring notes, lunch and manual or
+  saved travel may overlap. Render coincident blocks side by side in as many
+  lanes as that overlap group needs, without changing any saved start time or
+  duration. Touching blocks remain full width. Do not stack cards over one
+  another or silently hide one block.
+- Approved leave is the only hard schedule conflict. Pending leave may be shown
+  beneath an appointment, note or travel block and does not block scheduling.
+  Automatic travel remains limited to a real gap; manual travel may overlap and
+  is flagged only when it exceeds the gap, crosses approved leave or leaves the
+  day bounds.
 - Resize handles turn teal on hover; the office splitter uses a pale tint plus a
   small grip, never a full-height saturated stripe.
+
+### Data-region scrolling
+
+- Run `enhanceScrollRegions()` from the shared app shell so overflowing
+  `.table-scroll`, `.fleet-scroll`, `.history-table-wrap`, `.settings-tabs` and
+  `.stock-filter-strip` regions are discoverable without adding permanent
+  clutter.
+- Only while a region can actually scroll, add `tabindex="0"`, a useful region
+  label, the shared focus ring and the directional classes
+  `.is-scroll-start` / `.is-scroll-end`. Clear those attributes and classes when
+  the region fits again.
+- Directional edge fades show the direction that still contains content. Use the
+  theme teal-tinted thin scrollbar and keep overscroll contained. Never use a
+  permanent fade that implies content when there is none.
 
 ### Dialogs and motion
 

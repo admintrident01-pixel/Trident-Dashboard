@@ -330,6 +330,11 @@
 .tech-schedule .schedule-week .schedule-history-actions button{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;display:inline-grid;place-items:center}
 @media(max-width:700px){.schedule-control-row .schedule-week{width:100%}}
 
+@media(max-width:700px){
+  .trident-portal .tech-schedule .schedule-unified-toolbar .schedule-title-actions{flex:1 1 100%;min-width:0;flex-wrap:wrap;margin-left:0;justify-content:flex-end}
+  .trident-portal .tech-schedule .schedule-title-message{flex:1 1 100%;max-width:100%;white-space:normal}
+}
+
 /* Travel labels stay inside their block, including the status icon. */
 .trident-portal .tech-schedule .schedule-appointment.travel{font-size:9px;line-height:11px;padding:2px 5px}
 .trident-portal .tech-schedule .schedule-appointment.travel .travel-label{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;line-height:11px}

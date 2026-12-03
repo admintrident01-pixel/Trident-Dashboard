@@ -1146,3 +1146,469 @@
   body.trident-portal .stock-page .stock-section-controls>.stock-actions .primary-action{grid-column:1/-1}
   body.trident-portal .stock-page .stock-section-controls>.stock-actions button{justify-content:center;min-height:42px;padding:8px 10px}
 }
+
+/* ---------- Professional polish: shell, empty states and data regions, 30 November 2026 ---------- */
+@media screen{
+  body.trident-portal .workspace{--portal-height:56px}
+  body.trident-portal .portal-header{
+    height:var(--portal-height);
+    min-height:var(--portal-height);
+    flex-wrap:nowrap;
+    align-content:center;
+    gap:18px;
+    padding:0 16px;
+  }
+  body.trident-portal .portal-brand{
+    flex:none;
+    height:42px;
+    min-height:42px;
+    padding:4px 9px;
+    border:1px solid rgba(255,255,255,.72);
+    border-radius:var(--td-radius-sm);
+    background:var(--td-surface);
+    box-shadow:0 1px 2px rgba(0,0,0,.22),0 5px 14px rgba(0,0,0,.14);
+    opacity:1;
+  }
+  body.trident-portal .portal-brand:hover{
+    background:var(--td-surface);
+    box-shadow:0 1px 2px rgba(0,0,0,.22),0 7px 18px rgba(0,0,0,.20);
+    opacity:1;
+  }
+  body.trident-portal .portal-brand img{
+    width:104px;
+    height:32px;
+    object-fit:contain;
+    filter:none;
+  }
+  body.trident-portal .portal-desktop-nav{
+    flex:1 1 auto;
+    min-width:0;
+    overflow:visible;
+    mask-image:none;
+    -webkit-mask-image:none;
+  }
+  body.trident-portal .portal-account{flex:none;margin-left:auto;gap:7px}
+  body.trident-portal .portal-mobile-modules{display:none}
+
+  /* Empty collections: one quiet, informative state instead of an empty table shell. */
+  body.trident-portal .td-empty-state{
+    display:flex;
+    align-items:flex-start;
+    gap:14px;
+    margin:14px 0;
+    padding:20px 22px;
+    border:1px dashed var(--td-line-strong);
+    border-radius:var(--td-radius-lg);
+    background:linear-gradient(180deg,var(--td-surface),var(--td-surface-2));
+    color:var(--td-ink);
+    box-shadow:var(--td-shadow-1);
+  }
+  body.trident-portal .td-empty-state-icon{
+    display:grid;
+    place-items:center;
+    width:42px;
+    height:42px;
+    flex:none;
+    border:1px solid var(--td-teal-line);
+    border-radius:12px;
+    background:var(--td-teal-soft);
+    color:var(--td-teal-deep);
+  }
+  body.trident-portal .td-empty-state-copy{min-width:0;padding-top:1px}
+  body.trident-portal .td-empty-state-copy strong{
+    display:block;
+    color:var(--td-navy);
+    font-size:14px;
+    line-height:1.35;
+    letter-spacing:.005em;
+  }
+  body.trident-portal .td-empty-state-copy p{
+    max-width:68ch;
+    margin:4px 0 0;
+    color:var(--td-muted);
+    font-size:12.5px;
+    line-height:1.5;
+  }
+
+  /* Horizontal data regions fade only in the direction that still has content. */
+  body.trident-portal :is(.table-scroll,.fleet-scroll,.history-table-wrap){
+    position:relative;
+    max-width:100%;
+    overflow-x:auto;
+    overscroll-behavior-inline:contain;
+    scrollbar-gutter:stable;
+    scrollbar-width:thin;
+    scrollbar-color:var(--td-teal-line) transparent;
+    -webkit-mask-image:none;
+    mask-image:none;
+  }
+  body.trident-portal :is(.table-scroll,.fleet-scroll,.history-table-wrap).is-scrollable:focus-visible{
+    outline:2px solid var(--td-teal);
+    outline-offset:2px;
+    box-shadow:var(--td-ring);
+    border-radius:var(--td-radius-sm);
+  }
+  body.trident-portal :is(.table-scroll,.fleet-scroll,.history-table-wrap).is-scrollable.is-scroll-start:not(.is-scroll-end){
+    -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 32px),transparent 100%);
+    mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 32px),transparent 100%);
+  }
+  body.trident-portal :is(.table-scroll,.fleet-scroll,.history-table-wrap).is-scrollable.is-scroll-end:not(.is-scroll-start){
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 32px,#000 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 32px,#000 100%);
+  }
+  body.trident-portal :is(.table-scroll,.fleet-scroll,.history-table-wrap).is-scrollable.is-scroll-start.is-scroll-end{
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);
+  }
+
+  /* Compact navigation and workflow strips use the same directional scroll affordance. */
+  body.trident-portal :is(.settings-tabs,.stock-filter-strip){
+    overscroll-behavior-inline:contain;
+    scrollbar-width:thin;
+    scrollbar-color:var(--td-teal-line) transparent;
+    -webkit-mask-image:none;
+    mask-image:none;
+  }
+  body.trident-portal :is(.settings-tabs,.stock-filter-strip).is-scrollable:focus-visible{
+    outline:2px solid var(--td-teal);
+    outline-offset:2px;
+    box-shadow:var(--td-ring);
+    border-radius:var(--td-radius-sm);
+  }
+  body.trident-portal :is(.settings-tabs,.stock-filter-strip).is-scrollable.is-scroll-start:not(.is-scroll-end){
+    -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 32px),transparent 100%);
+    mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 32px),transparent 100%);
+  }
+  body.trident-portal :is(.settings-tabs,.stock-filter-strip).is-scrollable.is-scroll-end:not(.is-scroll-start){
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 32px,#000 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 32px,#000 100%);
+  }
+  body.trident-portal :is(.settings-tabs,.stock-filter-strip).is-scrollable.is-scroll-start.is-scroll-end{
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);
+  }
+
+  /* Destructive actions use one restrained red-on-white family everywhere. */
+  body.trident-portal :is(.remove-row,.stock-danger-action,.stock-danger-primary){
+    border:1px solid #d9a29b!important;
+    background:var(--td-surface)!important;
+    color:var(--td-danger)!important;
+    box-shadow:var(--td-shadow-1);
+  }
+  body.trident-portal :is(.remove-row,.stock-danger-action,.stock-danger-primary):is(:hover,:focus-visible):not(:disabled){
+    border-color:#c77d74!important;
+    background:var(--td-danger-soft)!important;
+    color:var(--td-danger)!important;
+    box-shadow:var(--td-shadow-2);
+    transform:translateY(-1px);
+  }
+  body.trident-portal :is(.remove-row,.stock-danger-action,.stock-danger-primary):active:not(:disabled){
+    box-shadow:inset 0 2px 5px rgba(11,34,57,.14);
+    transform:none;
+  }
+  body.trident-portal :is(.remove-row,.stock-danger-action,.stock-danger-primary):focus-visible{
+    outline:2px solid var(--td-teal);
+    outline-offset:2px;
+  }
+  body.trident-portal :is(.remove-row,.stock-danger-action,.stock-danger-primary):disabled{
+    border-color:var(--td-line)!important;
+    background:var(--td-surface)!important;
+    color:var(--td-danger)!important;
+    box-shadow:none;
+    opacity:.55;
+    cursor:not-allowed;
+    transform:none;
+  }
+
+  body.trident-portal .page-heading{gap:16px;min-width:0}
+  body.trident-portal .page-heading>:first-child{min-width:0;flex:1 1 auto}
+  body.trident-portal #root .page-heading :is(.timesheet-heading-actions,.settings-actions,.report-controls,.stock-actions){
+    min-width:0;
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+}
+
+@media screen and (max-width:1340px){
+  body.trident-portal .workspace{--portal-height:56px}
+  body.trident-portal .portal-header{
+    height:var(--portal-height);
+    min-height:var(--portal-height);
+    flex-wrap:nowrap;
+    align-content:center;
+    gap:12px;
+    padding:0 14px;
+  }
+  body.trident-portal .portal-desktop-nav{display:none!important}
+  body.trident-portal .portal-mobile-modules{
+    display:block;
+    position:relative;
+    order:2;
+    flex:1 1 auto;
+    min-width:0;
+    max-width:380px;
+  }
+  body.trident-portal .portal-mobile-modules>summary{
+    display:flex;
+    align-items:center;
+    gap:var(--td-space-2);
+    min-height:38px;
+    box-sizing:border-box;
+    padding:7px 11px;
+    border:1px solid rgba(255,255,255,.26);
+    border-radius:var(--td-radius-sm);
+    background:rgba(255,255,255,.075);
+    color:var(--td-surface);
+    cursor:pointer;
+    list-style:none;
+  }
+  body.trident-portal .portal-mobile-modules>summary::-webkit-details-marker{display:none}
+  body.trident-portal .portal-mobile-modules>summary>span{
+    flex:1;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font-weight:600;
+  }
+  body.trident-portal .portal-mobile-modules>summary .app-icon:last-child{transition:transform var(--td-fast) var(--td-ease)}
+  body.trident-portal .portal-mobile-modules[open]>summary{background:var(--td-navy-2);border-color:rgba(255,255,255,.42)}
+  body.trident-portal .portal-mobile-modules[open]>summary .app-icon:last-child{transform:rotate(180deg)}
+  body.trident-portal .portal-mobile-modules>summary:is(:hover,:focus-visible){
+    border-color:rgba(255,255,255,.55);
+    background:rgba(255,255,255,.14);
+    outline:2px solid var(--td-amber);
+    outline-offset:2px;
+  }
+  body.trident-portal .portal-header>.portal-mobile-modules>nav{
+    position:absolute;
+    z-index:1000;
+    top:calc(100% + 7px);
+    left:0;
+    right:auto;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:4px;
+    width:min(440px,calc(100vw - 28px));
+    height:auto;
+    max-height:calc(100dvh - var(--portal-height) - var(--notice-height) - 20px);
+    overflow:auto;
+    padding:8px;
+    border:1px solid var(--td-line);
+    border-radius:var(--td-radius);
+    background:var(--td-surface);
+    box-shadow:var(--td-shadow-3);
+    white-space:normal;
+    mask-image:none;
+    -webkit-mask-image:none;
+  }
+  body.trident-portal .portal-header>.portal-mobile-modules>nav>button{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    min-height:42px;
+    height:auto;
+    padding:9px 11px;
+    border:0;
+    border-radius:var(--td-radius-sm);
+    background:transparent;
+    color:var(--td-navy);
+    font-size:13px;
+    line-height:1.25;
+    text-align:left;
+    white-space:normal;
+  }
+  body.trident-portal .portal-header>.portal-mobile-modules>nav>button:is(:hover,:focus-visible){
+    background:var(--td-teal-soft);
+    color:var(--td-teal-deep);
+    outline:2px solid var(--td-teal);
+    outline-offset:-2px;
+  }
+  body.trident-portal .portal-header>.portal-mobile-modules>nav>button[aria-current=page]{
+    background:var(--td-teal-soft);
+    color:var(--td-teal-deep);
+    box-shadow:inset 3px 0 var(--td-teal);
+    font-weight:700;
+  }
+  body.trident-portal .portal-account{order:3;margin-left:auto}
+  body.trident-portal .portal-account .portal-pin span{display:none}
+  body.trident-portal .portal-account .portal-pin{min-width:var(--td-touch)}
+}
+
+@media screen and (max-width:900px){
+  body.trident-portal .page-heading{flex-wrap:wrap;gap:12px}
+  body.trident-portal .page-heading>:first-child{flex:1 1 100%}
+  body.trident-portal .page-heading :is(.timesheet-heading-actions,.settings-actions,.report-controls,.stock-actions){
+    width:100%;
+    justify-content:flex-start;
+  }
+}
+
+@media screen and (max-width:660px){
+  body.trident-portal .workspace{--portal-height:110px}
+  body.trident-portal .portal-header{
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr);
+    grid-template-areas:"brand account" "modules modules";
+    grid-template-rows:44px 44px;
+    gap:6px 10px;
+    height:var(--portal-height);
+    min-height:var(--portal-height);
+    padding:8px 12px;
+    align-content:center;
+  }
+  body.trident-portal .portal-brand{
+    grid-area:brand;
+    height:44px;
+    min-height:44px;
+    padding:5px 8px;
+  }
+  body.trident-portal .portal-brand img{width:96px;height:30px}
+  body.trident-portal .portal-account{grid-area:account;justify-self:end;margin:0;min-width:0;gap:6px}
+  body.trident-portal .portal-account button{padding:0 8px}
+  body.trident-portal .portal-mobile-modules{
+    grid-area:modules;
+    width:100%;
+    max-width:none;
+  }
+  body.trident-portal .portal-mobile-modules>summary{min-height:44px}
+  body.trident-portal .portal-header>.portal-mobile-modules>nav{
+    width:100%;
+    max-height:calc(100dvh - var(--portal-height) - var(--notice-height) - 18px);
+  }
+  body.trident-portal .td-empty-state{padding:17px 16px;border-radius:var(--td-radius);gap:12px}
+  body.trident-portal .td-empty-state-icon{width:38px;height:38px;border-radius:10px}
+}
+
+@media screen and (max-width:560px){
+  body.trident-portal #root .timesheet-history .page-heading .timesheet-heading-actions{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    width:100%;
+    gap:7px;
+  }
+  body.trident-portal #root .timesheet-history .page-heading .timesheet-heading-actions>button{width:100%;justify-content:center}
+}
+
+@media screen and (max-width:700px){
+  body.trident-portal .reminder-dashboard{
+    margin-top:18px;
+    padding:16px;
+  }
+  body.trident-portal .reminder-dashboard .table-scroll{
+    overflow:visible;
+    mask-image:none;
+    -webkit-mask-image:none;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table{
+    display:block;
+    min-width:0;
+    width:100%;
+    background:transparent;
+    border-collapse:separate;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table thead{
+    display:block;
+    margin:0 0 10px;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table thead tr{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:6px;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table thead th{
+    display:block;
+    min-width:0;
+    padding:0;
+    border:0;
+    background:transparent;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table thead th:last-child{display:none}
+  body.trident-portal .reminder-dashboard .reminder-table thead .table-sort{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    width:100%;
+    min-height:var(--td-touch);
+    padding:8px 10px;
+    border:1px solid var(--td-line);
+    border-radius:var(--td-radius-sm);
+    background:var(--td-surface);
+    color:var(--td-navy);
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.045em;
+    text-align:left;
+    text-transform:uppercase;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table tbody{
+    display:grid;
+    gap:10px;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table tbody tr{
+    display:grid;
+    min-width:0;
+    padding:13px 14px;
+    border:1px solid var(--td-line);
+    border-radius:var(--td-radius);
+    background:var(--td-surface);
+    box-shadow:var(--td-shadow-1);
+  }
+  body.trident-portal .reminder-dashboard .reminder-table tbody tr:nth-child(odd),
+  body.trident-portal .reminder-dashboard .reminder-table tbody tr:hover{
+    background:var(--td-surface)!important;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table tbody td{
+    display:grid;
+    grid-template-columns:minmax(88px,.34fr) minmax(0,1fr);
+    gap:10px;
+    min-width:0;
+    padding:7px 0;
+    border:0!important;
+    border-bottom:1px solid var(--td-line)!important;
+    background:transparent!important;
+    color:var(--td-ink);
+    overflow-wrap:anywhere;
+    text-align:left;
+    white-space:normal;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table tbody td::before{
+    content:attr(data-label);
+    padding-top:1px;
+    color:var(--td-muted);
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.055em;
+    line-height:1.35;
+    text-transform:uppercase;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table tbody td:first-child{
+    display:block;
+    padding-top:0;
+    padding-bottom:10px;
+    color:var(--td-navy);
+    font-weight:700;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table tbody td:first-child::before{display:none}
+  body.trident-portal .reminder-dashboard .reminder-table tbody td:last-child{
+    display:block;
+    padding-top:10px;
+    padding-bottom:0;
+    border-bottom:0!important;
+  }
+  body.trident-portal .reminder-dashboard .reminder-table tbody td:last-child::before{display:none}
+  body.trident-portal .reminder-dashboard .reminder-table tbody td:last-child button{
+    width:100%;
+    min-height:var(--td-touch);
+    justify-content:center;
+  }
+}
+
+@media (prefers-reduced-motion:reduce){
+  body.trident-portal .portal-mobile-modules>summary .app-icon:last-child{transition:none}
+}

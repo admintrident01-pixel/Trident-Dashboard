@@ -22,7 +22,7 @@ class ScheduleETagTests(unittest.TestCase):
  def test_actual_schedule_change_still_blocks_stale_edit(self):
   _,_,h=self.call();tag=h['ETag'];self.assertEqual(self.call('POST',self.booking,tag)[0],200)
   saved=copy.deepcopy(self.api.store.state);status,data,_=self.call('POST',{**self.booking,'start':'11:00'},tag)
-  self.assertEqual(status,409,data);self.assertEqual(self.api.store.state,saved)
+  self.assertEqual(status,409,data);self.assertEqual(data.get('code'),'schedule-revision');self.assertEqual(self.api.store.state,saved)
  def test_settings_leave_and_versions_invalidate_token(self):
   base={'appointments':{'a':{'version':1}},'stock':{'value':1}}
   for key,value in [('scheduleSettings',{'lunchStart':'13:00'}),('leaveRequests',{'a':{'status':'Approved'}}),('scheduleNoteSeries',{'n':{'title':'Meeting'}}),('appointments',{'a':{'version':2}}),('staffSettings',{'technicians':[]})]:

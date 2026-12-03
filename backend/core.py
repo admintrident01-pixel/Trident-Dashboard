@@ -1,7 +1,7 @@
 import base64, copy, datetime, hashlib, io, json, re, uuid, zipfile
 from xml.etree import ElementTree as ET
 class Problem(Exception):
- def __init__(self,status,message):self.status=status;super().__init__(message)
+ def __init__(self,status,message,code=None,details=None):self.status=status;self.code=code;self.details=details or {};super().__init__(message)
 def scope_digest(state,keys):
  """Fingerprint only the data a page edits so unrelated saves are not treated as conflicts."""
  payload=json.dumps({key:state.get(key) for key in keys},sort_keys=True,separators=(',',':'),default=str)

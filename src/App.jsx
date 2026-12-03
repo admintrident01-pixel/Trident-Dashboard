@@ -18,6 +18,7 @@ import {loadSession,saveSession} from './session'
 import {loadPage,canAccessPage,homePage} from './navigation'
 import {myDayEnabled} from './myDayModel'
 import {appointmentImport,quoteImport,transferId,savedCaptureId} from './jobImportModel'
+import {enhanceScrollRegions} from './scrollRegions'
 
 const StockPage=lazy(()=>import('./StockPage'))
 const MyDay=lazy(()=>import('./MyDay'))
@@ -50,6 +51,7 @@ export default function App(){
  const [navigationOpen,setNavigationOpen]=useState(false)
  const mobileModules=useRef(null)
  useEffect(()=>{const close=e=>{const menu=mobileModules.current;if(menu?.open&&!menu.contains(e.target))menu.open=false};window.addEventListener('pointerdown',close);return()=>window.removeEventListener('pointerdown',close)},[])
+ useEffect(()=>{if(!session)return;return enhanceScrollRegions(window.document.getElementById('workspace-content')||window.document.body)},[session])
  const inFlightReads=useRef(new Map())
  const navigationVisible=navigationMode==='pinned'||navigationOpen
  function navigationPreference(mode){setNavigationMode(mode);setNavigationOpen(false);try{localStorage.setItem('trident-navigation-mode',mode)}catch{/* Keep this window's preference. */}}
@@ -94,7 +96,7 @@ export default function App(){
 
    if(response.status===401||response.status===403&&data.error==='Your account is not active. Contact an administrator.'){setSession(null);setDocument('');setTimesheetDocument('');setPage('home')}
 
-   if(!response.ok)throw Object.assign(Error(data.error||'Unable to complete this request.'),{status:response.status})
+   if(!response.ok)throw Object.assign(Error(data.error||'Unable to complete this request.'),{status:response.status,code:data.code||'',details:data.details||null})
 
    return {data,etag:response.headers.get('ETag')}
   })()

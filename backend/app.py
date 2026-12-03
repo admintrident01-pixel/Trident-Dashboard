@@ -119,7 +119,7 @@ class Application:
 
   if live_enabled and live_before is not None and schedule_history.etag(live_before)!=schedule_history.etag(state):schedule_live.notify()
 
- def write(self,revision,state,apply,actor='',capture=True,before=None,keys=None,error='Another change was saved. Refresh and try again.',attempts=4,retry_uncertain=True):
+ def write(self,revision,state,apply,actor='',capture=True,before=None,keys=None,error='Another change was saved. Refresh and try again.',attempts=4,retry_uncertain=True,code=None):
   """Save a change, retrying when only data outside this edit moved.
 
   keys limits the retry check to the collections the page is editing, so a
@@ -134,7 +134,7 @@ class Application:
     except Exception:
      logging.warning('Save could not read the current register; retrying.')
      time.sleep(random.uniform(.02,.05*attempt));continue
-    if scope is not None and scope_digest(state,keys)!=scope:raise Problem(409,error)
+    if scope is not None and scope_digest(state,keys)!=scope:raise Problem(409,error,code)
    original=before if attempt==0 and before is not None else state
    result=apply(state)
    if capture:result=recycle.capture(original,result,actor)
@@ -147,7 +147,7 @@ class Application:
     if schedule_live.configuration()[0] and schedule_history.etag(original)!=schedule_history.etag(result):schedule_live.notify()
     return revision+1,result
    time.sleep(random.uniform(.02,.05*(attempt+1)))
-  raise Problem(409,error)
+  raise Problem(409,error,code)
 
  def account_request(self,environ):
 
@@ -441,7 +441,7 @@ class Application:
 
      elif path=='/api/schedule' and method=='POST':
 
-      if environ.get('HTTP_IF_MATCH') not in (f'"{revision}"',schedule_history.etag(state)):raise Problem(409,'The schedule changed while you were editing. Your edit has been kept; refresh to review the latest schedule.')
+      if environ.get('HTTP_IF_MATCH') not in (f'"{revision}"',schedule_history.etag(state)):raise Problem(409,'The schedule changed while you were editing. Your edit has been kept; refresh to review the latest schedule.','schedule-revision')
 
       p=self.body(environ);mail_ids=[];appointment={}
       def apply_schedule(current):
@@ -450,7 +450,7 @@ class Application:
        if p.get('sendEmail') is True:
         reminders.require_mail(self.local);result,mail_ids=schedule.queue_appointment_email(result,appointment)
        return schedule_history.record(current,result,email,appointment['date'],'Appointment '+p.get('action','save'))
-      saved_revision,state=self.write(revision,state,apply_schedule,actor=email,keys=SCHEDULE_SCOPE,error='The schedule changed while you were editing. Your edit has been kept; review the latest schedule.',retry_uncertain=p.get('sendEmail') is not True)
+      saved_revision,state=self.write(revision,state,apply_schedule,actor=email,keys=SCHEDULE_SCOPE,error='The schedule changed while you were editing. Your edit has been kept; review the latest schedule.',retry_uncertain=p.get('sendEmail') is not True,code='schedule-revision')
       payload={'saved':True,'appointment':appointment,'schedule':schedule_history.read(state,appointment['date'],user)}
 
       if mail_ids:
@@ -469,13 +469,13 @@ class Application:
       payload=schedule_release.header_preview(state,self.body(environ),user)
       headers=[h for h in headers if h[0]!='ETag'];headers.append(('ETag',schedule_history.etag(state)))
      elif path=='/api/schedule/travel' and method=='POST':
-      if environ.get('HTTP_IF_MATCH') not in (f'"{revision}"',schedule_history.etag(state)):raise Problem(409,'The schedule changed. Refresh and try again.')
+      if environ.get('HTTP_IF_MATCH') not in (f'"{revision}"',schedule_history.etag(state)):raise Problem(409,'The schedule changed. Refresh and try again.','schedule-revision')
       p=self.body(environ)
       def apply_travel(current):
        if p.get('action') in ('undo','redo'):return schedule_history.apply(current,email,schedule.day(p.get('date')),p['action'])
        result=schedule.save_travel(current,p,user)
        return schedule_history.record(current,result,email,p['date'],{'swap_headers':'Reassign technician headers','workshop_travel':'Workshop travel','move_selection':'Move selected blocks','move_to_date':'Move selected to another date','delete_selection':'Delete selected blocks','booking_selection':'Change selected booking status','pack_gap':'Close schedule gap','snap_gap':'Snap and link blocks','travel_next':'Travel to next appointment','link':'Change block link','recalculate':'Calculate travel'}.get(p.get('action'),'Change schedule blocks'))
-      revision,state=self.write(revision,state,apply_travel,actor=email,keys=SCHEDULE_SCOPE,error='The schedule changed. Refresh and try again.')
+      revision,state=self.write(revision,state,apply_travel,actor=email,keys=SCHEDULE_SCOPE,error='The schedule changed. Refresh and try again.',code='schedule-revision')
       payload=schedule_history.read(state,p['date'],user);headers=[h for h in headers if h[0]!='ETag'];headers.append(('ETag',schedule_history.etag(state)))
      elif path=='/api/schedule-notes' and method=='GET':
       payload=schedule.schedule_notes.read(state)
@@ -825,7 +825,7 @@ class Application:
 
      else:raise Problem(404,'Not found.')
 
-  except Problem as e:status=e.status;payload={'error':str(e),**getattr(e,'details',{})};mime='application/json'
+  except Problem as e:status=e.status;payload={'error':str(e),**({'code':e.code} if getattr(e,'code',None) else {}),**getattr(e,'details',{})};mime='application/json'
 
   except Exception:logging.exception('Quote API request failed');status=500;payload={'error':'The online service could not complete this request. Refresh Home before retrying.'};mime='application/json'
 

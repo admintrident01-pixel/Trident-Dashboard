@@ -25,7 +25,7 @@ test('Explicit rejected save refreshes and retries against the current token',as
  const calls=[],remote={...base,version:2,start:'10:00'}
  const result=await saveSharedAppointment(async(path,options)=>{
   calls.push({path,options})
-  if(calls.length===1)throw Object.assign(Error('Conflict'),{status:409})
+  if(calls.length===1)throw Object.assign(Error('Conflict'),{status:409,code:'schedule-revision'})
   if(calls.length===2)return {data:snapshot(remote),etag:'new'}
   return {data:{appointment:JSON.parse(options.body)},etag:'saved'}
  },{appointment:{...base,notes:'My note',_base:base,_draftKey:'private'},base,snapshot:snapshot(base),etag:'old'})
@@ -44,13 +44,18 @@ test('A remotely moved booking is found before deciding that it was deleted',asy
 })
 test('A conflicting second edit is kept instead of being posted over a remote edit',async()=>{
  let calls=0
- await assert.rejects(saveSharedAppointment(async()=>{calls++;if(calls===1)throw Object.assign(Error('Conflict'),{status:409});return {data:snapshot({...base,version:2,notes:'Remote'}),etag:'new'}},{appointment:{...base,notes:'Local'},base,snapshot:snapshot(base),etag:'old'}),error=>error.conflict.conflicts[0].mine==='Local')
+ await assert.rejects(saveSharedAppointment(async()=>{calls++;if(calls===1)throw Object.assign(Error('Conflict'),{status:409,code:'schedule-revision'});return {data:snapshot({...base,version:2,notes:'Remote'}),etag:'new'}},{appointment:{...base,notes:'Local'},base,snapshot:snapshot(base),etag:'old'}),error=>error.conflict.conflicts[0].mine==='Local')
  assert.equal(calls,2)
 })
 test('Automatic retry is bounded during repeated contention',async()=>{
  let writes=0
- await assert.rejects(saveSharedAppointment(async(path)=>{if(path.includes('?'))return {data:snapshot(base),etag:'new'};writes++;throw Object.assign(Error('Busy'),{status:409})},{appointment:base,base,snapshot:snapshot(base),etag:'old'}),/schedule is busy/)
+ await assert.rejects(saveSharedAppointment(async(path)=>{if(path.includes('?'))return {data:snapshot(base),etag:'new'};writes++;throw Object.assign(Error('The schedule changed while you were editing.'),{status:409,code:'schedule-revision'})},{appointment:base,base,snapshot:snapshot(base),etag:'old'}),/schedule changed/)
  assert.equal(writes,3)
+})
+test('A domain conflict such as approved leave is shown once and never retried',async()=>{
+ let writes=0,reads=0
+ await assert.rejects(saveSharedAppointment(async(path)=>{if(path.includes('?')){reads++;return {data:snapshot(base),etag:'new'}}writes++;throw Object.assign(Error('This technician has approved leave during that time. Choose another time or technician.'),{status:409})},{appointment:base,base,snapshot:snapshot(base),etag:'old'}),error=>error.status===409&&/approved leave/.test(error.message))
+ assert.equal(writes,1);assert.equal(reads,0)
 })
 test('Resize edge and lunch source/date survive serialization',async()=>{
  let body
