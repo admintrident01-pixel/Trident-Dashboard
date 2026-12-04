@@ -20,6 +20,12 @@ def recipient_options(state):
                     'active':bool(u.get('active')),'verified':bool(u.get('verified'))}
                    for u in accounts.users(state).values()],key=lambda u:(u['name'].lower(),u['email']))
 
+def recipient_choices(state, key):
+    users = recipient_options(state)
+    if key in ('stocktakeRecipients', 'leaveRecipients'):
+        return {u['email'] for u in users if u['admin']}
+    return {u['email'] for u in users if u['technician']}
+
 def settings_view(state):
     take=stocktake_sessions.status(state)
     return {**settings(state),'recipientOptions':recipient_options(state),
@@ -42,9 +48,10 @@ def save_settings(state, data):
             if key=='leaveRecipients' and values is None:raise Problem(400,'Choose the admins who receive leave notifications.')
             if values is not None:
                 if not isinstance(values,list) or any(not isinstance(v,str) for v in values):raise Problem(400,'Choose valid reminder recipients.')
-                choices={u['email'] for u in recipient_options(state) if u['admin']} if key in ('stocktakeRecipients','leaveRecipients') else {u['email'] for u in recipient_options(state) if u['technician']}
-                if any(v not in choices for v in values):raise Problem(400,'Choose staff accounts for time sheets and vehicles, or admin accounts for stock takes and leave notifications. Refresh the page if staff changed.')
-                values=sorted(set(values))
+                choices=recipient_choices(state,key)
+                existing=set(cfg.get(key) or [])
+                if any(v not in choices and v not in existing for v in values):raise Problem(400,'Choose staff accounts for time sheets and vehicles, or admin accounts for stock takes and leave notifications. Refresh the page if staff changed.')
+                values=sorted({v for v in values if v in choices})
             cfg[key]=values
         elif key=='onCallEnabled':
             if key in data:cfg[key]=data[key]

@@ -29,6 +29,14 @@ class ReminderRecipients(unittest.TestCase):
   data={k:v for k,v in reminders.DEFAULTS.items() if not k.endswith('Recipients')}
   state=reminders.save_settings(self.state,data)
   self.assertEqual(state['reminderSettings']['timesheetRecipients'],[]);self.assertEqual(state['stockTakeSettings'],self.state['stockTakeSettings'])
+ def test_saved_removed_recipient_is_pruned_when_saving_unrelated_settings(self):
+  self.state['reminderSettings']['timesheetRecipients']=['staff@example.nz','removed@example.nz']
+  self.state['reminderSettings']['vehicleRecipients']=['removed@example.nz']
+  data={**reminders.settings_view(self.state),'onCallEnabled':False}
+  state=reminders.save_settings(self.state,data)
+  self.assertEqual(state['reminderSettings']['timesheetRecipients'],['staff@example.nz'])
+  self.assertEqual(state['reminderSettings']['vehicleRecipients'],[])
+  self.assertFalse(reminders.on_call_enabled(state))
  def test_recipient_validation_and_no_partial_changes(self):
   for field,value in [('timesheetRecipients','bad'),('vehicleRecipients',[123]),('timesheetRecipients',['unknown@example.nz']),('stocktakeRecipients',['staff@example.nz']),('stocktakeIntervalDays',0),('stocktakeIntervalDays',True),('automaticStocktakes','yes')]:
    with self.subTest(field=field,value=value):
