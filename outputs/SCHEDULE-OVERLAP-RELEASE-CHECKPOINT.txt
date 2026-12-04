@@ -196,4 +196,18 @@ ON-CALL MASTER SWITCH AND HEADER LOGO FOLLOW-UP - 4 DECEMBER 2026
 - Approval: the user reviewed the local release and explicitly approved publication with "push update online" on 4 December 2026. A push to main automatically deploys the frontend and API.
 - Pre-release live snapshot: outputs/release-backups/oncall-logo_20261204-pre-release.json, captured 2026-12-03T23:57:43Z from an authenticated admin session. All 34 read-only endpoints returned HTTP 200.
 - Pre-release baseline: 7 active technicians; 54 timesheets (3 drafts); 35 leave requests; 38 stock products and 62 assets; 39 quotes; 30 PDFs; 16 office files totaling 9,626,033 bytes; 247 appointments across the captured two-week range.
-- The temporary session token is kept outside the release package and version control while the pre/post comparison is completed. It will be deleted after the post-release capture.
+- The temporary session token was kept outside the release package and version control during capture-only operations and was securely overwritten and deleted after the post-release comparison.
+
+PUBLISHED RELEASE - 4 DECEMBER 2026
+------------------------------------
+- Published commit: 59bc0cdcaa39070982b5d79a8705d8527927bae8, pushed from main to origin/main at 12:58 NZDT. The previous production baseline was 272874beff92b2e7493afbe229aa49938b6faf22.
+- Production frontend: https://trident-dashboard.admintrident01.workers.dev/ serves assets/index-B9MQgtM1.js, assets/index-Ckpt42m7.css, assets/SettingsPage-D8Vn8pws.js, assets/OnCallRoster-DMtUI4lq.js and assets/TechSchedule-gzqaWhK2.js. The main and lazy bundles contain /trident-logo-black.png, onCallEnabled, "Enable on-call function", "On-call is active" and "On-call is paused". The obsolete "The schedule is busy" text is absent.
+- Production assets: /trident-logo-black.png returned HTTP 200 with 10,248 bytes. The public API health endpoint returned HTTP 200 with {ok:true,version:C}.
+- Production visual check: the authenticated Email reminders page at #settings showed the restored black header logo and the active, checked "Enable on-call function" switch. Evidence: outputs/Visual review/oncall-logo-production-desktop-2026-12-04.png.
+- Post-release live snapshot: outputs/release-backups/oncall-logo_20261204-post-release.json, captured 2026-12-04T00:00:43Z. All 34 read-only endpoints returned HTTP 200 and remained on the admin session.
+- Pre-release snapshot SHA-256: 1783E51EB7BBC2F5D53FCA214FFF32531097E5C72D840BBBA38148C0ABDA032E. Post-release snapshot SHA-256: D21759DC545E9ADD8BA0D701F7875D5B5A42625257AC4EF8EFC7E49A46663D33.
+- Pre/post comparison: 15 endpoint responses changed only in serverNow, schedulerStatus, on-call enabled/dayLeave presentation, and derived travelBlocks, connections or routeTotals. No schedule appointment was added, removed or altered. Timesheets (54, 3 drafts), leave requests (35), stock (38 products, 62 assets), quotes (39), PDFs (30), office files (16, 9,626,033 bytes), users and unrelated settings were unchanged.
+- The new onCallEnabled setting is present and enabled in the live reminder settings. Its activation is the intended configuration change from this release; no existing roster, email history or time-sheet allowance record changed.
+- Local parity: HEAD and origin/main both equal 59bc0cd. All 12 changed package files remain byte-identical to the master source at C:\Users\TECH11\Documents\Trident-Complete-Computer-Transfer\outputs\Version C\Online. The local Vite preview returned HTTP 200 and the local API returned HTTP 200 in local-development mode.
+- The current cumulative package remains 579 files and SHA-256 A57E3D90FF892E2284968D67D97BB108AB47E69F775606530EC39B2AF39235AD, matching both verified source locations.
+- Rollback reference: restore outputs/Release history/Trident-dashboard-before-oncall-toggle-2026-12-04.zip and revert published commit 59bc0cd while retaining the live snapshots and visual evidence.
