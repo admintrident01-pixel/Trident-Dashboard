@@ -1,5 +1,5 @@
 import copy, unittest
-from unittest.mock import patch
+from unittest.mock import call,patch
 import schedule, schedule_routes, schedule_links
 from core import Problem
 
@@ -7,7 +7,7 @@ class RoutingTests(unittest.TestCase):
  def setUp(self):
   self.config=patch.object(schedule_routes,'configuration',return_value={'key':'test','depot':'Depot'});self.config.start();self.addCleanup(self.config.stop)
   self.original_estimate=schedule_routes.estimate
-  self.route=patch.object(schedule_routes,'estimate',return_value={'duration':30,'seconds':901});self.route.start();self.addCleanup(self.route.stop)
+  self.route=patch.object(schedule_routes,'estimate',return_value={'duration':30,'seconds':901});self.route_mock=self.route.start();self.addCleanup(self.route.stop)
   self.actor={'email':'admin@example.nz'}
   self.state={'staffSettings':{'technicians':[{'name':'Scott','rego':''}]}}
   self.booking={'date':'2027-02-01','technician':'Scott','start':'09:00','duration':60,'client':'First','address':'1 Road','type':'Repair','timing':'flexible','notes':''}
@@ -36,17 +36,28 @@ class RoutingTests(unittest.TestCase):
   state,moved=schedule.save(state,{**self.first,'start':'09:30'},self.actor)
   detached=next(b for b in schedule.travel_blocks(state,self.booking['date']) if b['id']==before['id'])
   self.assertFalse(detached['linked']);self.assertEqual(detached['start'],before['start'])
- def test_touching_bookings_move_together_then_unlink(self):
-  state,second=schedule.save(self.state,{**self.booking,'start':'10:30','client':'Second'},self.actor)
-  state,moved=schedule.save(state,{**self.first,'start':'08:30'},self.actor)
-  self.assertEqual(state['appointments'][second['id']]['start'],'10:00')
-  edge=next(e for e in schedule_links.connections(state,self.booking['date']) if e['leftId']==self.first['id'])
-  state=schedule.save_travel(state,{'date':self.booking['date'],'action':'link','edgeId':edge['id'],'linked':False},self.actor)
-  state,_=schedule.save(state,{**moved,'start':'08:00'},self.actor)
-  self.assertEqual(state['appointments'][second['id']]['start'],'10:00')
- def test_fixed_linked_booking_cannot_be_shifted(self):
-  state,second=schedule.save(self.state,{**self.booking,'start':'10:30','client':'Second','timing':'fixed'},self.actor)
-  with self.assertRaisesRegex(Problem,'booked'):schedule.save(state,{**self.first,'start':'08:30'},self.actor)
+ def test_move_into_booked_neighbour_resets_linked_travel_only_until_manual_calculation(self):
+  date=self.booking['date']
+  state,second=schedule.save(self.state,{**self.booking,'start':'10:30','client':'Second','address':'2 Road','timing':'fixed'},self.actor)
+  state,third=schedule.save(state,{**self.booking,'start':'14:00','client':'Third','address':'3 Road'},self.actor)
+  affected=schedule.travel_id(date,'Scott',second['id'],'before')
+  unrelated=schedule.travel_id(date,'Scott',third['id'],'before')
+  state['travelBlocks']={i:{'duration':45,'locked':True,'linked':True,'version':1} for i in (affected,unrelated)}
+  before=copy.deepcopy(state)
+  result,moved=schedule.save(state,{**self.first,'start':'10:15'},self.actor)
+  self.assertTrue(schedule.overlaps(moved,second))
+  self.assertEqual(result['appointments'][second['id']],second)
+  self.assertEqual(result['travelBlocks'][unrelated],state['travelBlocks'][unrelated])
+  self.assertEqual(state,before)
+  with patch.object(schedule_routes,'estimate',wraps=self.original_estimate):
+   for fast in (False,True):
+    travel=next(b for b in schedule.read(result,date,fast=fast)['travelBlocks'] if b['id']==affected)
+    self.assertEqual((travel['duration'],travel['defaultAfterMove'],travel['locked']),(15,True,False))
+  self.route_mock.reset_mock()
+  recalculated=schedule.save_travel(result,{**travel,'action':'recalculate'},self.actor)
+  self.assertEqual([route for route in self.route_mock.call_args_list if route.kwargs.get('force')],[call('1 Road','2 Road',force=True)])
+  self.assertEqual(recalculated['travelBlocks'][affected]['duration'],30)
+  self.assertNotIn('defaultAfterMove',recalculated['travelBlocks'][affected])
  def test_insufficient_gap_preserves_full_estimate_and_flags_conflict(self):
   state,_=schedule.save(self.state,{**self.booking,'start':'10:15','client':'Second'},self.actor)
   b=next(b for b in schedule.travel_blocks(state,self.booking['date']) if b['origin']=='1 Road' and b['side']=='before' and b['anchorId']!=self.first['id'])

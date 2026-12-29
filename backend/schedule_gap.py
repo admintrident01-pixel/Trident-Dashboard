@@ -28,7 +28,6 @@ def pack_gap(state,data,user):
   if not block:raise Problem(409,'A linked block changed. Refresh the schedule and preview again.')
   if block.get('source')=='leave':raise Problem(409,'Approved leave cannot move. Choose the other side of the gap, or update Leave forms.')
   if block.get('source')=='note':raise Problem(409,'Recurring notes cannot move. Choose the other side, or update Schedule settings.')
-  links.require_movable(block)
   if block.get('source')=='travel' and not block.get('linked',True) and block.get('locked',True):raise Problem(409,'Unlock detached travel before moving it.')
   if block.get('source')=='travel' and (block.get('routeError') or block.get('routeConflict')):raise Problem(409,'Review the affected travel before closing this gap.')
   if s.minutes(block['start'])+delta<0 or s.minutes(block['start'])+delta+block['duration']>1440:raise Problem(409,'The blocks or their travel would leave the selected day.')

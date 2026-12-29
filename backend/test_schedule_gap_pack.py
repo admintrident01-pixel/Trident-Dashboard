@@ -39,10 +39,13 @@ class GapPackTests(unittest.TestCase):
   undo=schedule_history.apply(result,self.user['email'],self.date,'undo')
   self.assertEqual(undo['appointments'][self.lower['id']]['start'],self.lower['start'])
   self.assertEqual(schedule.read(undo,self.date)['lunchBlocks'],[])
- def test_fixed_or_confirmed_anywhere_on_chosen_side_prevents_entire_move(self):
+ def test_bookings_on_chosen_side_move_and_keep_status(self):
   for change in ({'timing':'fixed'},{'bookingStatus':'confirmed'}):
    state,body=self.setup_gap();state['appointments'][self.early['id']].update(change);state['appointments'][self.early['id']].pop('bookingControlsVersion',None);before=copy.deepcopy(state)
-   with self.assertRaises(Problem):schedule.save_travel(state,body,self.user)
+   result=schedule.save_travel(state,body,self.user)
+   moved=result['appointments'][self.early['id']]
+   self.assertNotEqual(moved['start'],before['appointments'][self.early['id']]['start'])
+   for field,value in change.items():self.assertEqual(moved[field],value)
    self.assertEqual(state,before)
  def test_leave_and_recurring_note_are_barriers(self):
   for source in ('leave','note'):

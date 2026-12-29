@@ -12,9 +12,10 @@ class DurationTests(unittest.TestCase):
    self.assertEqual(resized['start'],'09:00');self.assertEqual(resized['duration'],duration);self.assertEqual(result['quotes'],state['quotes'])
    self.assertEqual(result['stock'],state['stock']);self.assertEqual(result['officeFiles'],state['officeFiles'])
    self.assertEqual(resized['timing'],'fixed');self.assertEqual(resized['bookingStatus'],'confirmed')
- def test_fixed_or_booked_start_still_cannot_be_moved(self):
+ def test_booked_start_can_move_with_same_duration(self):
   state,a=schedule.save(self.base,self.booking,self.user)
-  with self.assertRaises(Problem):schedule.save(state,{**a,'start':'10:00'},self.user)
+  _,moved=schedule.save(state,{**a,'start':'10:00'},self.user)
+  self.assertEqual((moved['start'],moved['duration'],moved['bookingStatus']),('10:00',60,'confirmed'))
  def test_end_time_preference_is_saved_and_retained_on_later_edits(self):
   state,a=schedule.save(self.base,{**self.booking,'timeBasis':'end'},self.user)
   self.assertEqual(a['timeBasis'],'end')

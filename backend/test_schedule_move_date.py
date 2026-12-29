@@ -15,19 +15,20 @@ class MoveDateTests(unittest.TestCase):
   self.state['quotes']={'keep':123};before=copy.deepcopy(self.state);result=self.move(self.state,[self.a['id'],self.b['id']])
   self.assertEqual(schedule.read(result,self.date)['appointments'],[]);self.assertEqual([a['start'] for a in schedule.read(result,self.target)['appointments']],['09:00','11:00']);self.assertEqual(result['quotes'],before['quotes']);self.assertEqual(self.state,before)
   result=schedule_history.record(self.state,result,self.user['email'],self.date,'Move date');restored=schedule_history.apply(result,self.user['email'],self.date,'undo');self.assertEqual(schedule_history.signature(restored),schedule_history.signature(self.state))
- def test_linked_form_date_change_moves_linked_bookings_but_selected_move_does_not(self):
+ def test_form_date_change_moves_only_edited_booking(self):
   self.state['appointments'][self.b['id']]['start']='09:45'
   result,edited=schedule.save(self.state,{**self.a,'date':self.target,'notes':'Moved'},self.user)
-  self.assertEqual(result['appointments'][self.b['id']]['date'],self.target);self.assertEqual(edited['notes'],'Moved')
+  self.assertEqual(result['appointments'][self.b['id']],self.state['appointments'][self.b['id']]);self.assertEqual((edited['date'],edited['notes']),(self.target,'Moved'))
   result=self.move(self.state,[self.b['id']]);self.assertEqual(result['appointments'][self.a['id']],self.state['appointments'][self.a['id']])
- def test_fixed_and_booked_are_named_and_must_be_changed_first(self):
-  for field,value,word in [('timing','fixed','booked'),('bookingStatus','confirmed','Unbook')]:
-   state=copy.deepcopy(self.state);state['appointments'][self.b['id']][field]=value;state['appointments'][self.b['id']].pop('bookingControlsVersion',None);before=copy.deepcopy(state)
-   with self.assertRaisesRegex(Problem,word):self.move(state,[self.a['id'],self.b['id']])
-   self.assertEqual(state,before)
+ def test_booked_appointments_keep_status_with_either_date_move(self):
   state,a=schedule.save(self.state,{**self.a,'bookingStatus':'confirmed'},self.user)
-  with self.assertRaisesRegex(Problem,'Unbook'):schedule.save(state,{**a,'date':self.target,'bookingStatus':'action-needed'},self.user)
-  state,a=schedule.save(state,{**a,'bookingStatus':'action-needed'},self.user);result,updated=schedule.save(state,{**a,'date':self.target},self.user);self.assertEqual(updated['date'],self.target)
+  incoming=schedule.travel_id(self.date,'Scott',a['id'],'before')
+  state['travelBlocks']={incoming:{'date':self.date,'duration':45,'locked':True,'linked':True,'version':1}}
+  result,updated=schedule.save(state,{**a,'date':self.target},self.user)
+  self.assertEqual((updated['date'],updated['bookingStatus']),(self.target,'confirmed'))
+  self.assertEqual((result['travelBlocks'][incoming]['date'],result['travelBlocks'][incoming]['duration']),(self.target,15))
+  result=self.move(state,[a['id'],self.b['id']])
+  self.assertEqual((result['appointments'][a['id']]['date'],result['appointments'][a['id']]['bookingStatus']),(self.target,'confirmed'))
  def test_destination_overlap_is_allowed_but_approved_leave_is_atomic(self):
   state,_=schedule.save(self.state,{**self.booking,'date':self.target,'client':'Occupied'},self.user);before=copy.deepcopy(state)
   result=self.move(state,[self.a['id'],self.b['id']])

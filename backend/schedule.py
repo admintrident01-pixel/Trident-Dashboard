@@ -350,10 +350,8 @@ def save(state,data,user):
 
     relocating=old and action=='save' and (old['date']!=appointment['date'] or old['start']!=appointment['start'] or assigned(old)!=assigned(appointment))
     if relocating:
-        schedule_links.require_movable(old)
         if old['date']!=appointment['date']:
-            ids=schedule_links.connected_ids(state,old)
-            result=schedule_links.move_to_date(state,{'date':old['date'],'targetDate':appointment['date'],'ids':list(ids)},user,edited=appointment)
+            result=schedule_links.move_to_date(state,{'date':old['date'],'targetDate':appointment['date'],'ids':[old['id']]},user,edited=appointment)
             return result,next(a for a in result['appointments'].values() if a.get('source')=='lunch' and a['date']==appointment['date'] and assigned(a)==assigned(appointment) and not a.get('cancelled')) if appointment.get('source')=='lunch' else result['appointments'][appointment['id']]
 
     if not appointment['cancelled']:
@@ -370,7 +368,8 @@ def save(state,data,user):
 
     result.setdefault('appointments',{})[appointment['id']]=appointment
 
-    result=schedule_links.move_connected(state,result,old,appointment,user)
+    if relocating:
+        schedule_links.reset_moved_travel(state,result,[appointment['date']],{appointment['id']},user)
     return result,appointment
 
 
@@ -434,7 +433,7 @@ def travel_candidates(state,date):
     config={**schedule_routes.configuration(),'depot':settings(state)['workshopAddress']}
     names={name for a in bookings for name in assigned(a)}
     for name in names:
-        rows=sorted([a for a in bookings if name in assigned(a)],key=lambda a:minutes(a['start']))
+        rows=sorted([a for a in bookings if name in assigned(a)],key=lambda a:(minutes(a['start']),a['id']))
         blocked=[b for b in barriers if name in assigned(b)]
         for index,a in enumerate(rows):
             start=minutes(a['start']);end=start+a['duration']
@@ -454,6 +453,7 @@ def travel_candidates(state,date):
             result.append({'id':travel_id(date,name,a['id'],'after'),'date':date,'technician':name,'technicians':[name],'anchorId':a['id'],'side':'after','edge':end,'maxDuration':max(0,right-end),'autoDuration':max(0,auto_right-end),'automatic':bool(config['key']) and index==len(rows)-1,'origin':a['address'],'destination':rows[index+1]['address'] if index+1<len(rows) else config['depot'],'client':'Travel from '+a['client'],'address':a['address']})
             for candidate in result[-2:]:
                 neighbour=index-1 if candidate['side']=='before' else index+1
+                candidate['neighbourId']=rows[neighbour]['id'] if 0<=neighbour<len(rows) else ''
                 adjacent=[a]+([rows[neighbour]] if 0<=neighbour<len(rows) else [])
                 if any(booking.get('workshopLocation') and not booking.get('includeWorkshopTravel') for booking in adjacent):candidate['workshopTravelSuppressed']=True
     for candidate in result:

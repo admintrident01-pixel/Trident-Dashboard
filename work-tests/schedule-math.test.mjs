@@ -11,8 +11,8 @@ test('drag snaps to quarter hours and stays inside the day',()=>{
  assert.equal(moveAppointment(booking,-9999,'move').start,'00:00')
  assert.equal(moveAppointment(booking,9999,'move').start,'23:00')
 })
-test('fixed booking start does not move while dragging',()=>{
- assert.equal(moveAppointment({...booking,timing:'fixed'},120,'move').start,'09:00')
+test('booked appointment start moves when dragged',()=>{
+ assert.equal(moveAppointment({...booking,timing:'fixed'},120,'move').start,'11:00')
 })
 test('resizing preserves valid durations and opposite edge',()=>{
  assert.equal(moveAppointment(booking,30,'end').duration,90)

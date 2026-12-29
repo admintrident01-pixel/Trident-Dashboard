@@ -32,9 +32,10 @@ class GapSnapTests(unittest.TestCase):
   self.assertEqual(result['appointments'][self.second['id']]['start'],'10:30')
   self.assertEqual(state,before)
   self.assertTrue(any(e['leftId']==body['upperId'] and e['rightId']==body['lowerId'] and e['linked'] for e in schedule_links.connections(result,self.date)))
- def test_fixed_appointment_below_is_detected_through_its_travel_block(self):
+ def test_booked_appointment_below_snaps_with_its_travel(self):
   state,body=self.setup_gap(below='fixed')
-  with self.assertRaisesRegex(Problem,'appointment below is booked'):schedule.save_travel(state,body,self.user)
+  result=schedule.save_travel(state,body,self.user)
+  self.assertEqual((result['appointments'][self.second['id']]['start'],result['appointments'][self.second['id']]['bookingStatus']),('10:30','confirmed'))
  def test_stale_gap_is_rejected(self):
   state,body=self.setup_gap()
   with self.assertRaisesRegex(Problem,'empty space changed'):schedule.save_travel(state,{**body,'lowerId':'missing'},self.user)

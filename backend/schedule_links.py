@@ -5,6 +5,7 @@ from core import Problem
 import schedule_routes, schedule_booking
 
 SCHEDULE_COLLECTIONS=('appointments','travelBlocks','scheduleLinks','scheduleHiddenTravel','scheduleColumnOrders','deletedLunchIds')
+DEFAULT_TRAVEL_MINUTES=15
 def copy_state(state):
     result={**state}
     for key in SCHEDULE_COLLECTIONS:
@@ -45,6 +46,7 @@ def travel_blocks(state,date,cache_only=False):
         block={**c,'source':'travel','type':'Travel','timing':'fixed','cancelled':False,'start':s.time_string(start),'duration':duration,'version':saved.get('version',0),'locked':locked,'linked':linked,'routePlanned':bool(route.get('planned')),'routePending':bool(route.get('pending')),'routeError':route.get('error',''),'estimatedSeconds':route.get('seconds'),'routeConflict':conflict,'notes':('Calculating travel…' if route.get('pending') else 'Calculated by Google Maps; rounded up to 15 minutes.' if route.get('duration') else 'Manual travel time.' if not locked else route.get('error',''))}
         if not linked and saved.get('technician'):
             block.update(technician=saved['technician'],technicians=[saved['technician']])
+        if saved.get('defaultAfterMove'):block['defaultAfterMove']=True
         barriers=s.leave_blocks(state,date)
         if any(s.overlaps(block,b) for b in barriers):block['routeConflict']=True
         if route.get('locationMissing'):block['routeLocationMissing']=True
@@ -100,6 +102,7 @@ def save_control(state,data,user):
         trial={**current,'start':s.time_string(start),'duration':duration}
         if any(s.overlaps(trial,b) for b in s.leave_blocks(state,date)):raise Problem(409,'Travel would overlap approved leave. Choose another time or technician.')
         update.update(duration=duration,locked=False,start=s.time_string(start))
+        update.pop('defaultAfterMove',None)
     elif action=='recalculate':
         route=schedule_routes.estimate(current.get('origin',''),current.get('destination',''),force=True)
         if 'duration' not in route:raise Problem(400,route.get('error','Travel could not be calculated. Check the route addresses.'))
@@ -108,6 +111,7 @@ def save_control(state,data,user):
         if start<0 or start+route['duration']>1440:raise Problem(409,'The calculated travel time would leave the selected day.')
         if any(s.overlaps(trial,b) for b in s.leave_blocks(state,date)):raise Problem(409,'Calculated travel would overlap approved leave. Choose another time or technician.')
         update.update(locked=True,duration=route['duration'])
+        update.pop('defaultAfterMove',None)
     elif action=='lock':
         if type(data.get('locked')) is not bool:raise Problem(400,'Choose lock or unlock.')
         update['locked']=data['locked']
@@ -128,56 +132,48 @@ def save_control(state,data,user):
         barriers=s.leave_blocks(state,date)
         if duration<15 or start<0 or start+duration>1440 or any(s.overlaps(trial,b) for b in barriers):raise Problem(409,'Travel would overlap approved leave or leave the selected day.')
         update.update(duration=duration,start=trial['start'])
+        update.pop('defaultAfterMove',None)
     else:raise Problem(400,'Choose a travel control.')
     result['travelBlocks'][current['id']]=update
     return result
 
-def move_connected(state,result,old,appointment,user):
+def reset_moved_travel(state,result,dates,moved,user,preserve=()):
+    """Keep affected routes at a quarter hour until the user recalculates them."""
     import schedule as s
-    if not active(state) or not old or appointment.get('cancelled'):return result
-    changed=old['start']!=appointment['start'] or old['date']!=appointment['date'] or s.assigned(old)!=s.assigned(appointment)
-    if not changed:return result
-    edges=[e for e in connections(state,old['date']) if e['linked']]
-    component={old['id']}
-    while True:
-        added={e[k] for e in edges if e['leftId'] in component or e['rightId'] in component for k in ('leftId','rightId')}
-        if added<=component:break
-        component|=added
-    siblings=component-{old['id']}
-    if not siblings:return result
-    lunches={a['id']:a for a in s.lunch_blocks(state,old['date'])}
-    sibling_bookings=siblings & (set(state.get('appointments',{}))|set(lunches))
-    if not sibling_bookings and (old['date']!=appointment['date'] or s.assigned(old)!=s.assigned(appointment)):return result
-    if old['date']!=appointment['date'] or s.assigned(old)!=s.assigned(appointment):raise Problem(409,'Unlink the touching blocks before changing this booking’s date or technician.')
-    delta=s.minutes(appointment['start'])-s.minutes(old['start'])
-    if not delta:return result
-    for identifier in siblings:
-        other=state.get('appointments',{}).get(identifier) or lunches.get(identifier)
-        if not other:continue
-        require_movable(other)
-        start=s.minutes(other['start'])+delta
-        if start<0 or start+other['duration']>1440:raise Problem(409,'The linked group would leave the selected day.')
-        result['appointments'][identifier]={**other,'start':s.time_string(start),'version':other['version']+1,'updatedAt':dt.datetime.now(dt.timezone.utc).isoformat(),'updatedBy':user['email']}
-    for identifier in siblings:
-        block=next((b for b in s.travel_blocks(state,old['date']) if b['id']==identifier),None)
-        if block and not block.get('linked',True):
-            saved=result.setdefault('travelBlocks',{}).get(identifier,{})
-            result['travelBlocks'][identifier]={**saved,'duration':block['duration'],'locked':block.get('locked',True),'linked':False,'start':s.time_string(s.minutes(block['start'])+delta),'date':old['date'],'version':saved.get('version',0)+1}
-    changed_rows=[a for identifier,a in result.get('appointments',{}).items() if identifier in component]
-    for a in changed_rows:
-        for b in s.read_without_travel(result,a['date'])+[b for b in s.travel_blocks(result,a['date']) if not b.get('linked',True)]:
-            if b['id']!=a['id'] and s.availability_conflict(a,b):raise Problem(409,'The linked group would overlap approved leave.')
-    return result
-
-
-def connected_ids(state,old):
-    if not active(state):return {old['id']}
-    edges=[e for e in connections(state,old['date']) if e['linked']]
-    ids={old['id']}
-    while True:
-        added={e[k] for e in edges if e['leftId'] in ids or e['rightId'] in ids for k in ('leftId','rightId')}
-        if added<=ids:return ids
-        ids|=added
+    if not moved:return
+    before={c['id']:c for date in dates for c in s.travel_candidates(state,date)}
+    after={c['id']:c for date in dates for c in s.travel_candidates(result,date)}
+    overrides=result.setdefault('travelBlocks',{})
+    replaced={}
+    for identifier in before.keys()-after.keys():
+        candidate=before[identifier]
+        saved=overrides.get(identifier)
+        if candidate['anchorId'] in moved and saved and saved.get('linked',True):
+            replaced[(candidate['anchorId'],candidate['side'])]=overrides.pop(identifier)
+    for identifier,candidate in after.items():
+        if identifier in preserve:continue
+        previous=before.get(identifier,{})
+        if (candidate['anchorId'] not in moved and candidate['neighbourId'] not in moved
+            and previous.get('neighbourId') not in moved and previous.get('automatic')==candidate['automatic']):
+            continue
+        saved=overrides.get(identifier) or replaced.get((candidate['anchorId'],candidate['side']),{})
+        if (not saved and not candidate['automatic']) or not saved.get('linked',True):continue
+        if not s.travel_allowed(result,candidate) and not saved.get('workshopTravelExplicit'):continue
+        hidden=result.get('scheduleHiddenTravel',{}).get(identifier)
+        if hidden:
+            # A manually calculated after-leg replaces only its paired incoming leg.
+            old_neighbour=previous.get('neighbourId')
+            if candidate['side']!='before' or not old_neighbour or candidate['neighbourId']==old_neighbour:continue
+            previous_after=s.travel_id(previous['date'],previous['technician'],old_neighbour,'after')
+            paired=edge_id(previous['technician'],previous_after,candidate['anchorId']) in state.get('scheduleLinks',{})
+            if not paired:continue
+            result['scheduleHiddenTravel']={**result['scheduleHiddenTravel']}
+            result['scheduleHiddenTravel'].pop(identifier)
+        edge=candidate['edge']
+        start=edge-DEFAULT_TRAVEL_MINUTES if candidate['side']=='before' else edge
+        overrides[identifier]={**saved,'date':candidate['date'],'start':s.time_string(max(0,start)),
+            'duration':DEFAULT_TRAVEL_MINUTES,'locked':False,'linked':True,'defaultAfterMove':True,
+            'version':saved.get('version',0)+1,'updatedBy':user['email']}
 
 
 def day_blocks(state,date,travels=None):
@@ -211,13 +207,9 @@ def snap_gap(state,data,user):
             if added<=ids:return ids
             ids|=added
     above=component(gap['upperId']);below=component(gap['lowerId'])
-    # Only the lower group moves. A fixed upper booking is a valid anchor.
-    for label,ids in [('below',below)]:
-        for identifier in ids:
-            block=by_id[identifier]
-            if block.get('source')=='leave':raise Problem(409,f'The block {label} is approved leave. It cannot be snapped or linked across this gap.')
-            if block.get('source')!='travel' and schedule_booking.booked(block):raise Problem(409,f"The appointment {label} is booked ({block['client']}). Unbook it before moving.")
-            require_movable(block)
+    for identifier in below:
+        if by_id[identifier].get('source')=='leave':raise Problem(409,'The block below is approved leave. It cannot be snapped or linked across this gap.')
+        if by_id[identifier].get('source')=='note':raise Problem(409,'Manage recurring notes in Schedule settings.')
     if above & below:raise Problem(409,'These blocks already belong to the same linked group. Unlink them before closing this gap.')
     delta=gap['start']-gap['end'];result=copy_state(state);now=dt.datetime.now(dt.timezone.utc).isoformat()
     for identifier in below:
@@ -241,7 +233,7 @@ def snap_gap(state,data,user):
     return save_control(result,{'date':date,'action':'link','edgeId':join['id'],'linked':True},user)
 
 
-def move_selection(state,data,user):
+def move_selection(state,data,user,preserve_travel=()):
     """Move explicitly selected blocks; separate links to unchecked bookings."""
     import schedule as s
     date=s.day(data.get('date'));ids=data.get('ids');delta=data.get('delta')
@@ -261,9 +253,10 @@ def move_selection(state,data,user):
     for identifier in moving:
         block=by_id[identifier]
         if block.get('source')=='leave':raise Problem(409,'Approved leave cannot be moved with a selection.')
-        require_movable(block)
+        if block.get('source')=='note':raise Problem(409,'Manage recurring notes in Schedule settings.')
         start=s.minutes(block['start'])+delta
-        if start<0 or start+block['duration']>1440:raise Problem(409,'The selection would leave the selected day.')
+        anchored_travel=block.get('source')=='travel' and block.get('linked',True) and block.get('anchorId') in anchors
+        if not anchored_travel and (start<0 or start+block['duration']>1440):raise Problem(409,'The selection would leave the selected day.')
         assigned=technicians(block)
         if block.get('source')=='travel':
             destination_id=s.travel_id(date,assigned[0],block['anchorId'],block['side']) if transfer and block.get('anchorId') in anchors and block['technician']==source else identifier
@@ -271,11 +264,12 @@ def move_selection(state,data,user):
             if destination_id!=identifier:
                 previous=result.setdefault('travelBlocks',{}).pop(identifier,None)
                 if previous:result['travelBlocks'][destination_id]=previous
-            if block.get('anchorId') not in anchors or not block.get('linked',True):
+            if not anchored_travel:
                 old=result.setdefault('travelBlocks',{}).get(identifier,{})
                 result['travelBlocks'][destination_id]={**old,'start':s.time_string(start),'date':date,'duration':block['duration'],'locked':block.get('locked',True),'linked':False,'technician':assigned[0],'version':old.get('version',0)+1,'updatedBy':user['email']}
         else:
             result.setdefault('appointments',{})[identifier]={**block,'start':s.time_string(start),'technician':assigned[0],'technicians':assigned,'version':block.get('version',0)+1,'updatedAt':now,'updatedBy':user['email']}
+    if delta or transfer:reset_moved_travel(state,result,[date],anchors,user,preserve=preserve_travel)
     updated=day_blocks(result,date);updated_by_id={b['id']:b for b in updated}
     changed={i for i in selected if by_id[i].get('source')!='travel'}
     changed|={b['id'] for b in updated if b.get('source')=='travel' and b.get('linked',True) and b.get('anchorId') in anchors}
@@ -283,6 +277,7 @@ def move_selection(state,data,user):
     for identifier in changed:
         moved=updated_by_id.get(identifier)
         if not moved:raise Problem(409,'A selected block could not follow this move. Refresh the schedule.')
+        if moved.get('source')=='travel' and moved.get('linked',True):continue
         for other in updated:
             if other['id'] not in changed and s.availability_conflict(moved,other):raise Problem(409,'The selection would overlap approved leave.')
     for edge in connections(result,date,[b for b in updated if b.get('source')=='travel']):
@@ -334,7 +329,6 @@ def travel_next(state,data,user):
     top=rows[index];bottom=rows[index+1]
     if bottom['id']!=data.get('lowerId'):raise Problem(409,'The next appointment changed. Reopen the menu and try again.')
     make_flexible=data.get('makeFlexible')
-    if schedule_booking.booked(bottom) and data.get('pullBelow') is not False and type(make_flexible) is not bool:raise Problem(400,'Choose whether to unbook the lower appointment.')
     route=schedule_routes.estimate(top['address'],bottom['address'],force=True)
     if 'duration' not in route:raise Problem(400,route.get('error','Travel could not be calculated. Check both appointment addresses.'))
     duration=route['duration'];end=s.minutes(top['start'])+top['duration']
@@ -345,15 +339,15 @@ def travel_next(state,data,user):
     result=copy_state(state);after_id=s.travel_id(date,name,top['id'],'after');before_id=s.travel_id(date,name,bottom['id'],'before')
     old=result.setdefault('travelBlocks',{}).get(after_id,{})
     result['travelBlocks'][after_id]={**old,'date':date,'start':s.time_string(end),'duration':duration,'locked':True,'linked':True,'workshopTravelExplicit':True,'version':old.get('version',0)+1,'updatedBy':user['email']}
+    result['travelBlocks'][after_id].pop('defaultAfterMove',None)
     result.setdefault('scheduleHiddenTravel',{}).pop(after_id,None)
     result['scheduleHiddenTravel'][before_id]=True
     result.setdefault('scheduleLinks',{})[edge_id(name,top['id'],bottom['id'])]=False
-    pull=data.get('pullBelow') is not False and (not schedule_booking.booked(bottom) or make_flexible is True)
+    pull=data.get('pullBelow',make_flexible is not False) is not False
     if pull:
         if make_flexible is True:result['appointments'][bottom['id']]={**result['appointments'][bottom['id']],'timing':'flexible','bookingStatus':'action-needed','urgency':schedule_booking.urgency(bottom),'bookingControlsVersion':1}
-        else:require_movable(bottom)
         delta=end+duration-s.minutes(bottom['start'])
-        result=move_selection(result,{'date':date,'ids':[bottom['id']],'delta':delta},user)
+        result=move_selection(result,{'date':date,'ids':[bottom['id']],'delta':delta},user,preserve_travel={after_id})
         result.setdefault('scheduleLinks',{})[edge_id(name,after_id,bottom['id'])]=True
     else:
         result.setdefault('scheduleLinks',{})[edge_id(name,after_id,bottom['id'])]=False
@@ -361,11 +355,6 @@ def travel_next(state,data,user):
     # The upper appointment remains byte-for-byte unchanged, even if fixed.
     if result['appointments'][top['id']]!=state['appointments'][top['id']]:raise Problem(409,'The upper appointment must stay in place.')
     return result
-
-
-def require_movable(block):
-    if block.get('source')=='travel':return
-    if schedule_booking.booked(block):raise Problem(409,f"{block['client']} is booked. Unbook it before moving.")
 
 
 def move_to_date(state,data,user,edited=None):
@@ -377,11 +366,11 @@ def move_to_date(state,data,user,edited=None):
     if not selected<=by_id.keys():raise Problem(409,'The selection changed. Refresh and select it again.')
     anchors={i for i in selected if by_id[i].get('source') not in ('travel','leave')}
     if any(by_id[i].get('source')=='travel' and by_id[i].get('anchorId') not in anchors for i in selected):raise Problem(400,'Select the associated appointment when moving travel to another date.')
-    moving=selected|{b['id'] for b in original if b.get('source')=='travel' and b.get('anchorId') in anchors}
+    moving=selected|{b['id'] for b in original if b.get('source')=='travel' and b.get('linked',True) and b.get('anchorId') in anchors}
     for identifier in moving:
         block=by_id[identifier]
         if block.get('source')=='leave':raise Problem(409,'Approved leave must be changed in Leave forms.')
-        require_movable(block)
+        if block.get('source')=='note':raise Problem(409,'Manage recurring notes in Schedule settings.')
     delta=s.minutes(edited['start'])-s.minutes(by_id[edited['id']]['start']) if edited else 0
     result=copy_state(state);now=dt.datetime.now(dt.timezone.utc).isoformat();moved_ids=set()
     for edge in connections(state,source,[b for b in original if b.get('source')=='travel']):
@@ -405,8 +394,9 @@ def move_to_date(state,data,user,edited=None):
             value={**old,'date':target,'version':old.get('version',0)+1,'updatedBy':user['email']}
             if not block.get('linked',True):value['start']=s.time_string(s.minutes(block['start'])+delta)
             result['travelBlocks'][identifier]=value
+    reset_moved_travel(state,result,[source,target],anchors,user)
     destination=day_blocks(result,target)
-    moved_ids|={b['id'] for b in destination if b.get('source')=='travel' and b.get('anchorId') in anchors}
+    moved_ids|={i for i in selected if by_id[i].get('source')=='travel' and not by_id[i].get('linked',True)}
     for block in destination:
         if block['id'] not in moved_ids:continue
         for other in destination:

@@ -11,8 +11,8 @@ test('checked bookings include only their own travel, not unchecked neighbours',
  assert.deepEqual(linkedSelection(['t'],[a,b,travel],[{leftId:'a',rightId:'b',linked:true}]).map(x=>x.id),['t'])
  assert.deepEqual(linkedSelection(['a'],[a,b,travel],[{leftId:'a',rightId:'b',linked:true}]).map(x=>x.id),['a','t'])
 })
-test('fixed appointments, leave and crossing midnight block the whole move',()=>{
- assert.match(selectionMoveError([a,{...b,timing:'fixed'}],15),/booked/)
+test('booked appointments can move while leave and crossing midnight block the selection',()=>{
+ assert.equal(selectionMoveError([a,{...b,timing:'fixed',bookingStatus:'confirmed'}],15),'')
  assert.match(selectionMoveError([{...a,source:'leave'}],15),/leave/)
  assert.match(selectionMoveError([a],-600),/day/)
  assert.equal(selectionMoveError([a,b],15),'')
@@ -27,4 +27,8 @@ test('selected blocks move to the target technician without changing other team 
  assert.deepEqual(rows[0].technicians,['Daryll','Allan']);assert.equal(rows[0].start,'09:00');assert.deepEqual(rows[1].technicians,['Scott'])
 })
 
-test('confirmed bookings require unbooking before selected movement',()=>assert.match(selectionMoveError([{...a,bookingStatus:'confirmed'}],15),/Unbook/))
+test('anchored travel previews a quarter-hour next to the moved appointment',()=>{
+ const travel={...a,id:'t',source:'travel',anchorId:'a',linked:true,side:'before',start:'08:15',duration:45}
+ const [moved,trip]=selectionDraft([a,travel],60)
+ assert.equal(moved.start,'10:00');assert.equal(trip.start,'09:45');assert.equal(trip.duration,15)
+})

@@ -18,8 +18,10 @@ test('team links and anchored travel appear in the complete preview',()=>{
  assert.equal(plan.error,'');assert.ok(plan.ids.includes('team-neighbour'));assert.ok(plan.ids.includes('travel'))
  assert.equal(plan.drafts.find(b=>b.id==='travel').start,'09:45')
 })
-test('fixed confirmed leave recurring notes and locked detached travel prevent preview save',()=>{
- for(const change of [{timing:'fixed'},{bookingStatus:'confirmed'},{source:'leave'},{source:'note'},{source:'travel',linked:false,locked:true}]){
+test('booked appointments can move while leave, notes and locked detached travel block the preview',()=>{
+ const booked=gapPackPlan(rows.map(x=>x.id==='early'?{...x,timing:'fixed',bookingStatus:'confirmed'}:x),[],'Scott',gap,'above')
+ assert.equal(booked.error,'');assert.equal(booked.drafts.find(x=>x.id==='early').bookingStatus,'confirmed')
+ for(const change of [{source:'leave'},{source:'note'},{source:'travel',linked:false,locked:true}]){
   const plan=gapPackPlan(rows.map(x=>x.id==='early'?{...x,...change}:x),[],'Scott',gap,'above')
   assert.ok(plan.error);assert.equal(plan.drafts.length,0)
  }

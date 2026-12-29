@@ -1,6 +1,6 @@
 import copy,unittest
 from unittest.mock import patch
-import schedule,schedule_booking as controls,schedule_links,schedule_history,schedule_routes
+import schedule,schedule_booking as controls,schedule_history,schedule_routes
 from core import Problem
 
 class BookingControls(unittest.TestCase):
@@ -19,7 +19,7 @@ class BookingControls(unittest.TestCase):
   for timing,status,expected in [('fixed','confirmed','confirmed'),('fixed','action-needed','confirmed'),('fixed','high-priority','confirmed'),('flexible','confirmed','confirmed'),('flexible','option','option'),('flexible','high-priority','action-needed')]:
    self.assertEqual(controls.status({**self.row,'timing':timing,'bookingStatus':status}),expected)
   row={**self.row,'id':next(iter(controls.LEGACY_NOT_BOOKED)),'timing':'fixed','bookingStatus':'option'}
-  self.assertEqual(controls.controls(row)['bookingStatus'],'action-needed');schedule_links.require_movable(row)
+  self.assertEqual(controls.controls(row)['bookingStatus'],'action-needed')
   with self.assertRaisesRegex(Problem,'both Fixed and Optional'):controls.controls({**row,'id':'another-conflict'})
  def test_new_defaults_and_independent_status_urgency_survive_save(self):
   data={k:v for k,v in self.row.items() if k not in ('id','version','createdAt','bookingStatus','timing')}
@@ -31,15 +31,13 @@ class BookingControls(unittest.TestCase):
    self.assertEqual(row['timing'],'fixed' if status=='confirmed' else 'flexible')
   for bad in ('urgent','',None):
    with self.assertRaises(Problem):schedule.save(state,{**row,'urgency':bad},self.user)
- def test_booked_cannot_relocate_but_can_resize_and_unbook_then_move(self):
+ def test_booked_can_resize_and_move_without_changing_status(self):
   state,row=schedule.save(self.state,{k:v for k,v in self.row.items() if k not in ('id','version','createdAt')},self.user)
   state,row=schedule.save(state,{**row,'bookingStatus':'confirmed'},self.user)
-  with self.assertRaisesRegex(Problem,'Unbook'):schedule.save(state,{**row,'start':'12:00'},self.user)
   state,row=schedule.save(state,{**row,'action':'resize','edge':'end','duration':60},self.user)
   self.assertEqual((row['bookingStatus'],row['urgency']),('confirmed','high'))
-  state,row=schedule.save(state,{**row,'bookingStatus':'action-needed'},self.user)
   after,moved=schedule.save(state,{**row,'start':'12:00'},self.user)
   after=schedule_history.record(state,after,self.user['email'],row['date'],'Move')
   restored=schedule_history.apply(after,self.user['email'],row['date'],'undo')
   for key in ('id','date','technicians','start','duration','client','address','notes','bookingStatus','urgency','createdAt'):self.assertEqual(restored['appointments'][row['id']][key],row[key])
-  self.assertGreater(restored['appointments'][row['id']]['version'],row['version']);self.assertEqual(moved['urgency'],'high')
+  self.assertGreater(restored['appointments'][row['id']]['version'],row['version']);self.assertEqual((moved['start'],moved['bookingStatus'],moved['urgency']),('12:00','confirmed','high'))

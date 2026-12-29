@@ -18,9 +18,11 @@ class SelectionTests(unittest.TestCase):
   self.assertEqual(result['appointments'][self.a['id']]['start'],'09:30');self.assertEqual(result['appointments'][self.b['id']]['start'],'11:00');self.assertEqual(self.state,before)
   old={t['id']:t for t in schedule.travel_blocks(self.state,self.date)}
   for t in schedule.travel_blocks(result,self.date):self.assertEqual(schedule.minutes(t['start'])-schedule.minutes(old[t['id']]['start']),30)
- def test_fixed_rejects_everything(self):
+ def test_selected_booked_appointments_move_together(self):
   self.state['appointments'][self.b['id']]['timing']='fixed';self.state['appointments'][self.b['id']].pop('bookingControlsVersion',None);before=copy.deepcopy(self.state)
-  with self.assertRaisesRegex(Problem,'booked'):self.move(self.state,[self.a['id'],self.b['id']],15)
+  result=self.move(self.state,[self.a['id'],self.b['id']],15)
+  self.assertEqual(result['appointments'][self.a['id']]['start'],'09:15')
+  self.assertEqual((result['appointments'][self.b['id']]['start'],result['appointments'][self.b['id']]['timing']),('10:45','fixed'))
   self.assertEqual(self.state,before)
  def test_overlap_is_allowed_and_day_boundary_still_rejects(self):
   result=self.move(self.state,[self.a['id']],90)

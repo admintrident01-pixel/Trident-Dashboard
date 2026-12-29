@@ -13,7 +13,7 @@ export function moveAppointment(original,delta,mode){
   const next=Math.min(end-15,Math.max(0,start+snapMinutes(delta)))
   return {...original,start:timeText(next),duration:end-next}
  }
- return {...original,start:original.timing==='fixed'?original.start:timeText(Math.min(1440-original.duration,Math.max(0,start+snapMinutes(delta))))}
+ return {...original,start:timeText(Math.min(1440-original.duration,Math.max(0,start+snapMinutes(delta))))}
 }
 export function rangeFor(appointments,view='fit',workHours={start:'08:00',finish:'16:00'}){
  if(view===true||view==='full')return {start:0,end:1440}
@@ -79,6 +79,7 @@ export function overlapLanes(blocks,technician,range){
  finish();return result
 }
 export function travelSourceLabel(block){
+ if(block.defaultAfterMove)return 'Default after move'
  if(block.routePlanned)return 'Saved travel time'
  if(block.routeError&&block.estimatedSeconds==null)return 'Travel — needs review'
  if(block.routePending)return block.estimatedSeconds!=null?'Cached route · refreshing…':'Calculating travel…'

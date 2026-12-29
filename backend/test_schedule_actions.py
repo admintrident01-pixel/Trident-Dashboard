@@ -14,11 +14,8 @@ class BookingActionsTests(unittest.TestCase):
         state,a=schedule.save(self.state,{**self.booking,'bookingStatus':'confirmed'},self.user)
         self.assertEqual(a['bookingStatus'],'confirmed')
         update={**a,'start':'10:00'};update.pop('bookingStatus')
-        with self.assertRaisesRegex(Problem,'Unbook'):schedule.save(state,update,self.user)
-        state,a=schedule.save(state,{**a,'bookingStatus':'action-needed'},self.user)
-        state,a=schedule.save(state,{**a,'start':'10:00'},self.user)
-        self.assertEqual(a['bookingStatus'],'action-needed')
-        self.assertEqual(a['timing'],'flexible')
+        state,a=schedule.save(state,update,self.user)
+        self.assertEqual((a['start'],a['bookingStatus'],a['timing']),('10:00','confirmed','fixed'))
         for status in ('option','action-needed'):
             state,a=schedule.save(state,{**a,'bookingStatus':status},self.user)
             self.assertEqual(a['bookingStatus'],status)

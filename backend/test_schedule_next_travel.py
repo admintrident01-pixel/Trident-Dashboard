@@ -21,12 +21,11 @@ class NextTravelTests(unittest.TestCase):
   self.assertEqual((travel['start'],travel['duration'],travel['origin'],travel['destination']),('10:00',15,'A Road','B Road'))
   self.assertFalse(any(b['anchorId']==self.bottom['id'] and b['side']=='before' for b in rows))
   self.route_mock.assert_any_call('A Road','B Road',force=True)
- def test_fixed_requires_choice_then_yes_unlocks_only_lower(self):
+ def test_explicit_calculate_and_pull_keeps_lower_booked(self):
   self.state['appointments'][self.bottom['id']]['timing']='fixed';self.state['appointments'][self.bottom['id']].pop('bookingControlsVersion',None)
-  with self.assertRaisesRegex(Problem,'Choose whether'):schedule.save_travel(self.state,self.action,self.user)
-  result=schedule.save_travel(self.state,{**self.action,'makeFlexible':True},self.user)
+  result=schedule.save_travel(self.state,{**self.action,'pullBelow':True},self.user)
   self.assertEqual(result['appointments'][self.top['id']],self.top)
-  self.assertEqual(result['appointments'][self.bottom['id']]['timing'],'flexible');self.assertEqual(result['appointments'][self.bottom['id']]['start'],'10:15')
+  self.assertEqual(result['appointments'][self.bottom['id']]['timing'],'fixed');self.assertEqual(result['appointments'][self.bottom['id']]['start'],'10:15')
  def test_no_keeps_both_bookings_unchanged_and_anchors_travel(self):
   self.state['appointments'][self.bottom['id']]['timing']='fixed';self.state['appointments'][self.bottom['id']].pop('bookingControlsVersion',None);bottom=copy.deepcopy(self.state['appointments'][self.bottom['id']])
   result=schedule.save_travel(self.state,{**self.action,'makeFlexible':False},self.user)

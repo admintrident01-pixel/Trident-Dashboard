@@ -9,7 +9,7 @@ class TravelStaffTests(unittest.TestCase):
         self.booking={'date':'2027-02-01','technician':'Scott','start':'09:00','duration':60,'client':'First','address':'1 Road','type':'Repair','timing':'flexible','notes':''}
         self.state,self.first=schedule.save(self.state,self.booking,self.actor)
         self.state,self.second=schedule.save(self.state,{**self.booking,'start':'11:00','client':'Second'},self.actor)
-    def test_travel_fills_gap_resizes_and_snaps_after_move(self):
+    def test_travel_fills_gap_resizes_and_returns_to_default_after_move(self):
         block=schedule.read(self.state,self.booking['date'])['travelBlocks'][0]
         self.assertEqual((block['start'],block['duration']),('10:00',60))
         state=schedule.save_travel(self.state,{**block,'action':'resize','delta':-15},self.actor)
@@ -17,23 +17,23 @@ class TravelStaffTests(unittest.TestCase):
         self.assertEqual((block['start'],block['duration']),('10:15',45))
         state,moved=schedule.save(state,{**self.second,'start':'11:30'},self.actor)
         block=schedule.travel_blocks(state,self.booking['date'])[0]
-        self.assertEqual((block['start'],block['duration']),('10:45',45))
+        self.assertEqual((block['start'],block['duration'],block['defaultAfterMove']),('11:15',15,True))
         state=schedule.save_travel(state,{**block,'action':'resize','delta':15},self.actor)
-        self.assertEqual(schedule.travel_blocks(state,self.booking['date'])[0]['duration'],60)
+        self.assertEqual(schedule.travel_blocks(state,self.booking['date'])[0]['duration'],30)
         with self.assertRaises(Problem):schedule.save_travel(state,{**block,'action':'resize','delta':15},self.actor)
         lunch_state,lunch_visit=schedule.save(state,{**moved,'date':'2027-02-02'},self.actor)
         self.assertEqual(lunch_visit['start'],'11:30')
         self.assertEqual(schedule.read(lunch_state,'2027-02-02')['lunchBlocks'],[])
         state,_=schedule.save(state,{**moved,'date':'2027-02-02','start':'10:30'},self.actor)
-        self.assertEqual(schedule.travel_blocks(state,'2027-02-02')[0]['duration'],60)
+        self.assertEqual(schedule.travel_blocks(state,'2027-02-02')[0]['duration'],15)
     def test_travel_can_cover_lunch_and_keeps_insert_constraints(self):
-        state,a=schedule.save(self.state,{**self.second,'start':'13:00'},self.actor)
-        block=schedule.travel_blocks(state,self.booking['date'])[0]
-        self.assertEqual((block['start'],block['duration']),('10:00',180))
+        state,a=schedule.save(self.state,{**self.booking,'client':'Afternoon visit','start':'13:00'},self.actor)
+        block=next(b for b in schedule.travel_blocks(state,self.booking['date']) if b['anchorId']==a['id'])
+        self.assertEqual((block['start'],block['duration']),('12:00',60))
         resized=schedule.save_travel(state,{**block,'action':'resize','delta':-15},self.actor)
-        self.assertEqual(schedule.travel_blocks(resized,self.booking['date'])[0]['duration'],165)
+        self.assertEqual(next(b for b in schedule.travel_blocks(resized,self.booking['date']) if b['id']==block['id'])['duration'],45)
         longer=schedule.save_travel(state,{**block,'action':'resize','delta':15},self.actor)
-        self.assertEqual(schedule.travel_blocks(longer,self.booking['date'])[0]['duration'],195)
+        self.assertEqual(next(b for b in schedule.travel_blocks(longer,self.booking['date']) if b['id']==block['id'])['duration'],75)
         for delta in (-180,0):
             with self.assertRaises(Problem):schedule.save_travel(state,{**block,'action':'resize','delta':delta},self.actor)
         state=schedule.save_travel(state,{'date':self.booking['date'],'technician':'Scott','anchorId':self.first['id'],'side':'before','duration':15,'action':'insert'},self.actor)
